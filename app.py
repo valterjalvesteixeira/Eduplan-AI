@@ -4,6 +4,7 @@ from pathlib import Path
 
 from src.i18n import get_text
 from src.local_i18n import LOCAL
+from src.project_ui import UI as PROJECT_UI, render_project_ui
 from src.local_places import OSMVenueProvider
 from src.venue_catalog import places_for, CHECKED_ON
 from src.planner import calculate_cost, generate_structured_plan, render_plan
@@ -213,6 +214,8 @@ with age_col:
 activity_type = st.radio(loc["setting"], options=[t["activity_type_classroom"], t["activity_type_visit"]], horizontal=True)
 is_visit = activity_type == t["activity_type_visit"]
 
+project_labels = PROJECT_UI[language]
+planning_mode = st.radio(project_labels[0], ["single", "project"], format_func=lambda v: project_labels[1 if v == "single" else 2], horizontal=True, key="planning_mode")
 render_theme_selector(t)
 selected_venue = None
 if is_visit:
@@ -274,6 +277,12 @@ if is_visit:
                         st.caption(f'{loc["source"]}: {chosen.source_url}')
         else:
             st.caption(loc["missing"])
+
+if planning_mode == "project":
+    render_project_ui(language=language, theme=get_theme_label(st.session_state.selected_theme, language),
+                      city=city, country=country, audience=audience, education_stage=education_stage,
+                      activity_type=activity_type, venue=selected_venue)
+    st.stop()
 
 st.subheader(loc["context"])
 left_col, right_col = st.columns(2)

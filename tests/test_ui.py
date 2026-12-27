@@ -22,5 +22,18 @@ class UIFlowTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertTrue(any("Local search is not configured" in item.value for item in app.info))
 
+    def test_project_controls(self):
+        from streamlit.testing.v1 import AppTest
+        app_path = str(Path(__file__).resolve().parents[1] / "app.py")
+        app = AppTest.from_file(app_path).run()
+        app.radio(key="planning_mode").set_value("project")
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any(x.value == "360 min" for x in app.metric))
+        app.checkbox(key="project_species").check()
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any(x.label == "Number of distinct species" and x.value == 10 for x in app.number_input))
+
 if __name__ == "__main__":
     unittest.main()

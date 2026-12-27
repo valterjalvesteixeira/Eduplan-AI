@@ -219,3 +219,9 @@ The school's administrative details remain outside the AI prompt.
 - Tests use synthetic provider responses only. Actual provider connectivity,
   curriculum alignment, optional permission-based coarse location detection
   and review with educators remain release requirements.
+
+### Multi-session projects (v2, phase 3)
+
+Select **Multi-session project** after choosing the learning context. Choose 1–8 sessions of 15–180 minutes, individual/group work, class size, and optional biodiversity research (1–20 species per student/group or across the class). Each session is validated against its time budget, with a reserved final presentation block. Exports: teacher guide, student workbook and structured JSON. The four UI languages are supported; scientific names and English common names in the starter catalog are preserved.
+
+The initial London woodland starter catalog has ten trees/shrubs sourced from Richmond's biodiversity plan appendix (native or probably native) and London Wildlife Trust's woodland guidance. It does not confirm sightings at a specific site. Other locations or requests above ten species use unnamed research slots; teachers and learners must verify species and sources. The catalog is only used when the teacher explicitly selects species research, and is not a comprehensive global biodiversity database. The AI generates educational content, not verified biodiversity facts. A teacher must review the plan, source evidence and suitability; no booking or curriculum certification is implied. Requires the same OpenAI API configuration as single-activity planning. Tests use mock responses, with no paid requests.

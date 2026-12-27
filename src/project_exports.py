@@ -1,5 +1,6 @@
 """Teacher guide and student workbook with deterministic timing and research slots."""
 from src.pdf_generator import _build_pdf
+from src.education_policy import DRAFT_NOTICE, social_section, evidence_section
 
 LABELS = {
     "en": ("Teacher guide", "Student workbook", "Overview", "Objectives", "Materials", "Team / individual tasks", "Session", "Evidence", "Worksheet", "Final presentation", "Presentation / deliverable", "Assessment rubric", "Adaptations", "Teacher checks", "Research pack", "Assignments", "Native status and local evidence", "Habitat, ecological role and threats", "Source and date", "Scientific name", "Project brief", "group / individual", "Parallel gallery: simultaneous displays and peer feedback.", "Sequential presentations: share time equally.", "Unverified research slot", "Native or probably native in Richmond; common London woodland taxa. Trees and shrubs only. Not a confirmed sighting.", "No vetted local list for this selection. Verify names and native status before use."),
@@ -12,7 +13,7 @@ def project_sections(result, language, student=False):
     p, c = result["plan"], result["context"]
     h = LABELS[language]
     bullets = lambda values: "\n".join("• " + val for val in values)
-    sections = [(h[20] if student else h[2], p["student_brief"] if student else p["overview"]),
+    sections = [(h[13], DRAFT_NOTICE[language]), (h[20] if student else h[2], p["student_brief"] if student else p["overview"]),
                 (h[3], bullets(p["objectives"])), (h[10], p["deliverable"]),
                 (h[5], bullets(p["work_guidance"])),
                 (h[4], bullets(p["student_materials"] if student else p["teacher_materials"] + p["student_materials"]))]
@@ -21,8 +22,7 @@ def project_sections(result, language, student=False):
         if i == c["sessions"]:
             content += f"\n\n{h[9]} ({c['presentation_minutes']} min): " + h[22 if c["presentation_mode"] == "parallel_gallery" else 23]
         sections.append((f"{h[6]} {i}: {lesson['title']} ({c['duration_minutes']} min)", content))
-    if c.get("venue_source"):
-        sections.append((h[13], c["venue_source"]["name"] + "\n" + c["venue_source"]["source_url"]))
+    sections.extend([social_section(p, language), evidence_section(c["approved_evidence"], language)])
     if c["species_count"]:
         sections.append((h[14], h[25 if c["species"] else 26] + "\n" + "\n".join(c["species_sources"])))
         sections.append((h[15], "\n".join(f"{h[21]} {row['unit']}: " + ", ".join(map(str,row["species_slots"])) for row in c["assignments"])))

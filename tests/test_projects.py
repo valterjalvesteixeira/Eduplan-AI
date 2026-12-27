@@ -2,6 +2,7 @@ import copy
 import json
 import unittest
 from types import SimpleNamespace
+from src.education_policy import SOCIAL_SHAPE, REVIEW_CHECKS
 from src.project_planner import build_project_context, generate_project, validate_project
 from src.project_exports import project_pdf, render_project
 
@@ -13,7 +14,7 @@ def inputs(**kw):
     return data
 
 def fixture(c):
-    return dict(title="London biodiversity", overview="Explore local woodland species.",
+    return dict(social_learning=SOCIAL_SHAPE.copy(), title="London biodiversity", overview="Explore local woodland species.",
                 objectives=["Compare species using evidence."], teacher_materials=["Printed source cards"], student_materials=["Research notebook"],
                 student_brief="Research each assigned species.", deliverable="Sourced species portfolio and presentation.",
                 work_guidance=["Record your own contribution."], adaptations=["Printed sources"], verification=["Check local records"],
@@ -51,10 +52,10 @@ class ProjectTests(unittest.TestCase):
         calls=[]
         def create(**kw):
             calls.append(kw)
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(fixture(c))))])
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(fixture(c) if len(calls)==1 else dict.fromkeys(REVIEW_CHECKS,True))))])
         client=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
         result=generate_project(client=client,**inputs())
-        self.assertEqual(len(calls),1)
+        self.assertEqual(len(calls),2)
         self.assertIn("Quercus robur",render_project(result,"en"))
         self.assertIn("30 min",render_project(result,"en"))
         for lang in ("en","pt","es","fr"):

@@ -3,6 +3,7 @@ import json
 import streamlit as st
 from src.project_planner import generate_project
 from src.project_exports import project_pdf, render_project
+from src.education_policy import DRAFT_NOTICE
 
 UI = {
     "en": ("Planning mode", "Single activity", "Multi-session project", "Project goal / topic", "Number of sessions", "Minutes per session", "Work mode", "Individual", "Group", "Target group size", "Class size", "Species research project", "Number of distinct species", "Species coverage", "Per student / group", "Across the class", "Generate project", "Download teacher guide (PDF)", "Download student workbook (PDF)", "Download project (JSON)", "Review the generated content and sources before teaching.", "Planning failed. Check inputs and API configuration. The previous result, if any, is unchanged.", "No verified catalog for some locations; research slots will remain unnamed.", "Total teaching time"),
@@ -37,14 +38,19 @@ def render_project_ui(*, language, theme, city, country, audience, education_sta
                                           species_count=species_count, species_scope=scope)
                 teacher = project_pdf(result, language)
                 student = project_pdf(result, language, student=True)
+                st.session_state.pop("project_teacher_approved", None)
                 st.session_state.project_result = (result, language, teacher, student)
         except Exception:
             st.error(u[21])
     if st.session_state.get("project_result"):
         result, lang, teacher, student = st.session_state.project_result
         r = UI[lang]
-        st.caption(r[20])
+        st.warning(DRAFT_NOTICE[lang])
         st.markdown(render_project(result, lang))
         st.download_button(r[17], teacher, "eduplan_teacher_guide.pdf", "application/pdf")
-        st.download_button(r[18], student, "eduplan_student_workbook.pdf", "application/pdf")
+        approved = st.checkbox({"en":"I reviewed the student material, safeguarding and approved evidence.",
+                                "pt":"Revi o material dos alunos, a proteção e as fontes autorizadas.",
+                                "es":"He revisado el material, la protección y las fuentes autorizadas.",
+                                "fr":"J’ai vérifié le matériel, la protection des élèves et les sources autorisées."}[lang], key="project_teacher_approved")
+        st.download_button(r[18], student, "eduplan_student_workbook.pdf", "application/pdf", disabled=not approved)
         st.download_button(r[19], json.dumps(result, ensure_ascii=False, indent=2), "eduplan_project.json", "application/json")

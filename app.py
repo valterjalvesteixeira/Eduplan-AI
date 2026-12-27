@@ -5,10 +5,9 @@ from pathlib import Path
 from src.i18n import get_text
 from src.local_i18n import LOCAL
 from src.project_ui import UI as PROJECT_UI, render_project_ui
-from src.local_places import OSMVenueProvider
 from src.venue_catalog import places_for, CHECKED_ON
 from src.planner import calculate_cost, generate_structured_plan, render_plan
-from src.image_generator import generate_activity_image
+from src.education_policy import approved_evidence, DRAFT_NOTICE
 from src.pdf_generator import (
     generate_paa_pdf,
     generate_parents_materials_pdf,
@@ -230,53 +229,11 @@ if is_visit:
                 selected_venue = catalog_choice.context()
                 st.caption(f'{loc["source"]}: {catalog_choice.source_url}')
                 st.caption(loc["verify"])
-        try:
-            provider = OSMVenueProvider.from_env()
-        except ValueError:
-            provider = None
-        if provider is None:
-            st.info(loc["unavailable"])
-        elif city.strip() and country.strip():
-            area_key = (city.strip(), country.strip())
-            if st.button(loc["search"]):
-                st.session_state.pop("local_areas", None)
-                st.session_state.pop("local_venues", None)
-                try:
-                    with st.spinner(loc["search"]):
-                        areas = provider.find_areas(*area_key)
-                    st.session_state.local_areas = (area_key, areas)
-                    if not areas:
-                        st.info(loc["empty_area"])
-                except Exception:
-                    st.warning(loc["failed"])
-            cached_areas = st.session_state.get("local_areas")
-            if cached_areas and cached_areas[0] == area_key and cached_areas[1]:
-                areas = cached_areas[1]
-                area = st.selectbox(loc["choose_area"], areas, format_func=lambda a: a.label)
-                radius = st.slider(loc["radius"], 1, 30, 10)
-                venue_key = (area_key, area, st.session_state.selected_theme, radius)
-                if st.button(loc["venues"]):
-                    st.session_state.pop("local_venues", None)
-                    try:
-                        with st.spinner(loc["venues"]):
-                            venues = provider.find_venues(area, st.session_state.selected_theme, radius)
-                        st.session_state.local_venues = (venue_key, venues)
-                        if not venues:
-                            st.info(loc["empty_venues"])
-                    except Exception:
-                        st.warning(loc["failed"])
-                cached_venues = st.session_state.get("local_venues")
-                if cached_venues and cached_venues[0] == venue_key and cached_venues[1]:
-                    chosen = st.selectbox(loc["choose_venue"], [None, *cached_venues[1]],
-                                          format_func=lambda v: loc["no_venue"] if v is None else v.name)
-                    st.caption("© OpenStreetMap contributors — https://www.openstreetmap.org/copyright")
-                    st.caption(loc["verify"])
-                    if chosen is not None:
-                        selected_venue = chosen.context()
-                        st.text(chosen.name)
-                        st.caption(f'{loc["source"]}: {chosen.source_url}')
-        else:
-            st.caption(loc["missing"])
+        if not catalog:
+            st.info({"en":"No reviewed institutional venue in this area. A generic plan is still possible.",
+                     "pt":"Sem espaço institucional validado nesta região. É possível criar um plano genérico.",
+                     "es":"Sin lugar institucional validado en esta zona. Se puede crear un plan genérico.",
+                     "fr":"Aucun lieu institutionnel validé dans cette zone. Un plan générique reste possible."}[language])
 
 if planning_mode == "project":
     render_project_ui(language=language, theme=get_theme_label(st.session_state.selected_theme, language),
@@ -375,7 +332,6 @@ if suggested_subjects:
     st.markdown(f"### {t.get('suggested_subjects', 'Disciplinas sugeridas')}")
     st.markdown(", ".join(suggested_subjects))
 
-include_image = st.checkbox(notice[1], value=False)
 if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
     st.session_state.result = None
     if bool(city.strip()) != bool(country.strip()):
@@ -395,7 +351,8 @@ if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
                     student_count=student_count, transport_mode=transport_description,
                     city=city, country=country, education_stage=education_stage, venue=selected_venue,
                 )
-                plan_text = render_plan(structured, lang)
+                evidence = approved_evidence(city, country, selected_venue)
+                plan_text = render_plan(structured, lang, evidence)
                 if city.strip():
                     plan_text = f'## {loc["area"]}\n{city.strip()}, {country.strip()} — {education_stage}\n\n' + plan_text
                 if selected_venue:
@@ -403,13 +360,9 @@ if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
                     plan_text += f'\n\n## {loc["source"]}\n{selected_venue["name"]}\n{selected_venue["source_url"]}{attribution}\n{loc["verify"]}'
                 export = {"plan": structured, "learning_context": {"city": city.strip(), "country": country.strip(),
                           "education_stage": education_stage, "age_or_grade": audience,
-                          "venue": selected_venue, "venue_verification_required": bool(selected_venue)}}
+                          "venue": selected_venue, "venue_verification_required": bool(selected_venue)},
+                          "approved_evidence": evidence, "status": "automated_pass_teacher_review_required"}
                 banner = None
-                if include_image:
-                    try:
-                        banner = generate_activity_image(theme_label)
-                    except Exception:
-                        st.warning(notice[3])
                 paa = generate_paa_pdf(
                     school_name=school_name, activity_type=activity_type, theme=theme_label,
                     subject_area=subject_area, audience=audience, duration=duration,
@@ -440,6 +393,7 @@ result = st.session_state.result
 if result:
     rt = get_text(result["language"])
     st.caption(notice[4])
+    st.warning(DRAFT_NOTICE[result["language"]])
     if result["banner"]:
         st.image(result["banner"], width=560)
     render_plan_block(result["plan"], rt)

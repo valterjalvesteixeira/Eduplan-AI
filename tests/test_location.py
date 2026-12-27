@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlparse
 
 from src.local_places import Area, OSMVenueProvider
 from src.venue_catalog import places_for
+from src.education_policy import SOCIAL_SHAPE, REVIEW_CHECKS
 from src.planner import FIELDS, build_context, generate_structured_plan
 
 def provider_response(data):
@@ -56,14 +57,15 @@ class LocationTests(unittest.TestCase):
         client = Mock()
         plan = {field: ["Example"] for field in FIELDS}
         plan["summary"] = "Example"
+        plan["social_learning"] = SOCIAL_SHAPE.copy()
         plan["steps"] = [{"minutes": 30, "activity": "Explore"}]
-        client.chat.completions.create.return_value = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(plan)))])
+        client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (plan, dict.fromkeys(REVIEW_CHECKS, True))]
         generate_structured_plan(client=client, theme="History", goal="", audience="10 years", duration=30, language="en",
-            city="Porto", country="Portugal", education_stage="Primary",
-            venue={"name": "Example Museum", "category":"museum","source_url":"https://www.openstreetmap.org/node/1"})
-        messages = client.chat.completions.create.call_args.kwargs["messages"]
+            city="Sydney", country="Australia", education_stage="Primary",
+            venue=places_for("Sydney","Australia","science")[0].context())
+        messages = client.chat.completions.create.call_args_list[0].kwargs["messages"]
         data = json.loads(messages[1]["content"])
-        self.assertEqual(data["selected_venue"], {"name": "Example Museum", "category": "museum"})
+        self.assertEqual(data["selected_venue"], {"name": "Australian Museum", "category": "museum"})
         self.assertNotIn("source_url", data["selected_venue"])
         self.assertIn("never invent named places", messages[0]["content"])
 

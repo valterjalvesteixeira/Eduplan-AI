@@ -5,12 +5,14 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from src.planner import FIELDS, calculate_cost, generate_structured_plan, render_plan, validate_plan
+from src.education_policy import SOCIAL_SHAPE, REVIEW_CHECKS
 from src.image_generator import generate_activity_image
 from src.pdf_generator import generate_paa_pdf, generate_parents_authorization_pdf, generate_parents_materials_pdf
 
 def example():
     plan = {field: ["Example"] for field in FIELDS}
     plan["summary"] = "Example"
+    plan["social_learning"] = SOCIAL_SHAPE.copy()
     plan["steps"] = [{"minutes": 10, "activity": "Introduction"}, {"minutes": 20, "activity": "Practice"}]
     return plan
 
@@ -50,10 +52,10 @@ class CoreTests(unittest.TestCase):
     def test_mock_provider_four_languages(self):
         for lang, expected in [("pt", "Portuguese (Portugal)"), ("en", "English"), ("es", "Spanish"), ("fr", "French")]:
             client = Mock()
-            client.chat.completions.create.return_value = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(example())))])
+            client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (example(), dict.fromkeys(REVIEW_CHECKS, True))]
             plan = generate_structured_plan(client=client, theme="Science", goal="Explore", audience="10 years", duration=30, language=lang)
             self.assertEqual(plan, example())
-            args = client.chat.completions.create.call_args.kwargs
+            args = client.chat.completions.create.call_args_list[0].kwargs
             self.assertEqual(args["response_format"], {"type": "json_object"})
             context = json.loads(args["messages"][1]["content"])
             self.assertEqual(context["language"], expected)

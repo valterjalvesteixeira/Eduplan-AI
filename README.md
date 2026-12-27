@@ -225,3 +225,18 @@ The school's administrative details remain outside the AI prompt.
 Select **Multi-session project** after choosing the learning context. Choose 1–8 sessions of 15–180 minutes, individual/group work, class size, and optional biodiversity research (1–20 species per student/group or across the class). Each session is validated against its time budget, with a reserved final presentation block. Exports: teacher guide, student workbook and structured JSON. The four UI languages are supported; scientific names and English common names in the starter catalog are preserved.
 
 The initial London woodland starter catalog has ten trees/shrubs sourced from Richmond's biodiversity plan appendix (native or probably native) and London Wildlife Trust's woodland guidance. It does not confirm sightings at a specific site. Other locations or requests above ten species use unnamed research slots; teachers and learners must verify species and sources. The catalog is only used when the teacher explicitly selects species research, and is not a comprehensive global biodiversity database. The AI generates educational content, not verified biodiversity facts. A teacher must review the plan, source evidence and suitability; no booking or curriculum certification is implied. Requires the same OpenAI API configuration as single-activity planning. Tests use mock responses, with no paid requests.
+
+### Child-rights and source integrity policy (v2, phase 4)
+
+The same non-optional policy applies to both plan types, every topic and language.
+Read [the policy and implementation limits](docs/education-policy.md). The runtime
+uses a manually reviewed, exact institutional-document registry; it does not
+perform unrestricted web search. OpenStreetMap discovery and optional AI images
+are disabled in the teaching UI for this strict phase. New locations/topics with
+no approved evidence receive generic/fictional planning or explicit teacher
+research tasks, not invented facts. The model generates the draft; a second
+model call reviews it against mandatory criteria and blocks release on missing,
+invalid or negative checks. This incurs an additional text-model call; configure
+`EDUPLAN_REVIEW_MODEL` if needed. The review is fallible. Teacher supervision and
+review remain mandatory; student PDF downloading requires an acknowledgment.
+No UN/UNICEF/UNESCO approval, certification or legal compliance is claimed.

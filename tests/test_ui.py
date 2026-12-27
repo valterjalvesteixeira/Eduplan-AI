@@ -20,7 +20,8 @@ class UIFlowTests(unittest.TestCase):
             setting.set_value("Study visit")
             app.run()
             self.assertFalse(app.exception)
-            self.assertTrue(any("Local search is not configured" in item.value for item in app.info))
+            self.assertFalse(any("Local search is not configured" in item.value for item in app.info))
+            self.assertTrue(any("Australian Museum" in str(widget.options) for widget in app.selectbox))
 
     def test_project_controls(self):
         from streamlit.testing.v1 import AppTest

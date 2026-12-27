@@ -187,3 +187,35 @@ the browser workflow must still be tested before release.
 - Resolve repository licensing explicitly (README states MIT but a separate
   license file was absent), privacy notices, deployment and operational limits
   before any commercial listing.
+
+## Location-first planning (phase 2)
+
+The interface now starts with the intended city/country, education stage, age or
+grade and classroom/study-visit choice. English is the initial language; all
+four existing UI languages remain supported. An explicit learning goal is
+optional: the planner can suggest a suitable activity for the chosen theme.
+The school's administrative details remain outside the AI prompt.
+
+- Without a selected venue the engine produces generic local-cultural ideas
+  (no claimed specific establishment). Named places should come from selected
+  map results, not model memory. The prompt enforces this instruction, but
+  generated prose still needs educator review.
+- The starter catalog includes six venue-owned sources across London, New York, Sydney and Singapore, checked 2026-12-27. Only matching cities/countries/themes are shown; it is not a comprehensive or live catalog. No network request is made when selecting a catalog venue.
+- Local discovery is optional: configure approved HTTPS Nominatim-compatible
+  search and Overpass-compatible interpreter endpoints and an identifying
+  User-Agent in the environment. No endpoints are enabled by default; prefer
+  a dedicated, hosted or authorized service appropriate for your volume and
+  terms, not unapproved public infrastructure. Search sends only city/country
+  to the geocoder, then the confirmed city's coordinates and theme category
+  to the venue provider. It does not collect device GPS or IP-derived location.
+- The teacher must confirm the locality, explicitly request venues, and select
+  one if desired. Map-sourced venues include source links and OpenStreetMap
+  attribution. Search is category/radius based; proximity is to the locality,
+  not a particular school. Completeness, relevance, operating hours, access,
+  educational programming and prices are not verified; contact the venue.
+- Plan JSON downloads now contain the structured plan plus learning context and
+  source attribution. The CLI continues to return the structured plan and
+  supports `--city`, `--country`, `--education-stage`, and `--activity-type`.
+- Tests use synthetic provider responses only. Actual provider connectivity,
+  curriculum alignment, optional permission-based coarse location detection
+  and review with educators remain release requirements.

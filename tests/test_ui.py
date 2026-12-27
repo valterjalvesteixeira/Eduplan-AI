@@ -1,0 +1,26 @@
+"""Streamlit smoke tests; run in CI after dependency installation."""
+import importlib.util
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+@unittest.skipUnless(importlib.util.find_spec("streamlit"), "Streamlit not installed")
+class UIFlowTests(unittest.TestCase):
+    def test_location_first_defaults_and_visit_fallback(self):
+        from streamlit.testing.v1 import AppTest
+        app_path = str(Path(__file__).resolve().parents[1] / "app.py")
+        with patch("src.local_places.OSMVenueProvider.from_env", return_value=None):
+            app = AppTest.from_file(app_path).run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.text_input(key="planning_city").label, "City / locality")
+            self.assertEqual(app.text_input(key="planning_country").label, "Country")
+            app.text_input(key="planning_city").set_value("Sydney")
+            app.text_input(key="planning_country").set_value("Australia")
+            setting = next(widget for widget in app.radio if widget.label == "Learning setting")
+            setting.set_value("Study visit")
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any("Local search is not configured" in item.value for item in app.info))
+
+if __name__ == "__main__":
+    unittest.main()

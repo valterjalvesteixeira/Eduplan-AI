@@ -1,0 +1,38 @@
+"""Location-first workflow labels."""
+LOCAL = {
+    "en": dict(location="Where will the learning take place?", city="City / locality", country="Country", city_help="Use the school's city or activity destination, not a private address.",
+        stage="Education stage", stages=["Not specified", "Early years", "Primary", "Lower secondary", "Upper secondary", "Adult / vocational"],
+        age="Age range / grade", setting="Learning setting", context="Learning context", goal_help="Optional — leave blank to suggest an activity.",
+        discover="Discover nearby educational places", search="Find locality", choose_area="Confirm locality", radius="Search radius (km)", venues="Find places", choose_venue="Choose a place (optional)", no_venue="No specific place",
+        unavailable="Local search is not configured. You can still create an activity inspired by the locality, without naming an unverified venue.",
+        empty_area="No locality found. Check the city and country.", empty_venues="No matching places found. Try another radius or theme.",
+        failed="Place search unavailable. Continue with a generic local plan or try again.", source="Place source", verify="Map data is not a booking or accessibility check. Confirm suitability, hours, prices and availability with the venue.",
+        missing="Enter both city and country, or leave both blank for a general plan.", area="Planning context", no_exact="No automatic device location is collected. Location search sends the entered city and country to the configured provider."),
+    "pt": dict(location="Onde vai decorrer a aprendizagem?", city="Cidade / localidade", country="País", city_help="Indica a cidade da escola ou da atividade, não uma morada privada.",
+        stage="Nível de ensino", stages=["Não especificado", "Pré-escolar", "Ensino primário / 1.º ciclo", "Ensino básico / 2.º e 3.º ciclos", "Ensino secundário", "Adultos / formação profissional"],
+        age="Idade / ano de escolaridade", setting="Contexto da atividade", context="Contexto de aprendizagem", goal_help="Opcional — deixa em branco para sugerir uma atividade.",
+        discover="Descobrir locais educativos na região", search="Encontrar localidade", choose_area="Confirmar localidade", radius="Raio de pesquisa (km)", venues="Encontrar locais", choose_venue="Escolher local (opcional)", no_venue="Sem local específico",
+        unavailable="A pesquisa local ainda não está configurada. Podes criar um plano inspirado na localidade sem indicar um local não verificado.",
+        empty_area="Localidade não encontrada. Confirma a cidade e o país.", empty_venues="Nenhum local encontrado. Experimenta outro raio ou tema.",
+        failed="Pesquisa indisponível. Continua com um plano local genérico ou tenta novamente.", source="Fonte do local", verify="Os dados do mapa não confirmam reservas ou acessibilidade. Confirma adequação, horários, preços e disponibilidade com o local.",
+        missing="Preenche cidade e país, ou deixa ambos em branco para um plano generalista.", area="Contexto do plano", no_exact="Não é recolhida a localização automática do dispositivo. A pesquisa envia a cidade e o país indicados ao fornecedor configurado."),
+    "es": dict(location="¿Dónde tendrá lugar el aprendizaje?", city="Ciudad / localidad", country="País", city_help="Indica la ciudad de la escuela o de la actividad, no una dirección privada.",
+        stage="Etapa educativa", stages=["Sin especificar", "Infantil", "Primaria", "Secundaria inferior", "Secundaria superior", "Adultos / formación profesional"],
+        age="Edad / curso", setting="Entorno educativo", context="Contexto de aprendizaje", goal_help="Opcional — déjalo vacío para sugerir una actividad.",
+        discover="Descubrir espacios educativos cercanos", search="Buscar localidad", choose_area="Confirmar localidad", radius="Radio de búsqueda (km)", venues="Buscar lugares", choose_venue="Elegir lugar (opcional)", no_venue="Sin lugar específico",
+        unavailable="La búsqueda local no está configurada. Puedes crear un plan inspirado en la localidad sin nombrar un lugar no verificado.",
+        empty_area="No se encontró la localidad.", empty_venues="No se encontraron lugares. Prueba otro radio o tema.",
+        failed="Búsqueda no disponible. Continúa con un plan local genérico.", source="Fuente del lugar", verify="Los datos del mapa no confirman reservas ni accesibilidad. Verifica horarios, precios, idoneidad y disponibilidad con el lugar.",
+        missing="Indica ciudad y país, o deja ambos vacíos.", area="Contexto del plan", no_exact="No se recoge la ubicación automática del dispositivo. La búsqueda envía la ciudad y el país indicados al proveedor configurado."),
+    "fr": dict(location="Où se déroulera l'apprentissage ?", city="Ville / localité", country="Pays", city_help="Indiquez la ville de l'école ou de l'activité, pas une adresse privée.",
+        stage="Niveau scolaire", stages=["Non précisé", "Maternelle", "Primaire", "Collège", "Lycée", "Adultes / formation professionnelle"],
+        age="Âge / classe", setting="Cadre d'apprentissage", context="Contexte pédagogique", goal_help="Facultatif — laissez vide pour suggérer une activité.",
+        discover="Découvrir des lieux éducatifs à proximité", search="Rechercher la localité", choose_area="Confirmer la localité", radius="Rayon de recherche (km)", venues="Rechercher des lieux", choose_venue="Choisir un lieu (facultatif)", no_venue="Aucun lieu précis",
+        unavailable="La recherche locale n'est pas configurée. Vous pouvez créer un plan inspiré de la localité sans nommer de lieu non vérifié.",
+        empty_area="Localité introuvable.", empty_venues="Aucun lieu trouvé. Essayez un autre rayon ou thème.",
+        failed="Recherche indisponible. Continuez avec un plan local générique.", source="Source du lieu", verify="Les données cartographiques ne confirment ni réservations ni accessibilité. Vérifiez horaires, tarifs, pertinence et disponibilité auprès du lieu.",
+        missing="Indiquez la ville et le pays, ou laissez les deux champs vides.", area="Contexte du plan", no_exact="La position automatique de l'appareil n'est pas collectée. La recherche transmet les ville et pays saisis au fournisseur configuré."),
+}
+
+for lang, label in {"en": "Starter catalog · official venue sources", "pt": "Catálogo inicial · fontes oficiais dos locais", "es": "Catálogo inicial · fuentes oficiales", "fr": "Catalogue initial · sources officielles"}.items():
+    LOCAL[lang]["catalog"] = label

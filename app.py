@@ -3,6 +3,9 @@ import streamlit as st
 from pathlib import Path
 
 from src.i18n import get_text
+from src.local_i18n import LOCAL
+from src.local_places import OSMVenueProvider
+from src.venue_catalog import places_for, CHECKED_ON
 from src.planner import calculate_cost, generate_structured_plan, render_plan
 from src.image_generator import generate_activity_image
 from src.pdf_generator import (
@@ -37,7 +40,7 @@ THEME_LABELS = {
     }.items()
 }
 
-for key, default in {"language": "pt", "selected_theme": "food", "result": None}.items():
+for key, default in {"language": "en", "selected_theme": "science", "result": None}.items():
     if key not in st.session_state:
         st.session_state[key] = default
 
@@ -193,42 +196,97 @@ st.caption(t.get("app_subtitle", "Planeador inteligente de atividades educativas
 notice = NOTICES[st.session_state.language]
 st.info(notice[0])
 
+loc = LOCAL[st.session_state.language]
+st.subheader(loc["location"])
+city_col, country_col = st.columns(2)
+with city_col:
+    city = st.text_input(loc["city"], key="planning_city", max_chars=160, help=loc["city_help"])
+with country_col:
+    country = st.text_input(loc["country"], key="planning_country", max_chars=160)
+st.caption(loc["no_exact"])
+
+stage_col, age_col = st.columns(2)
+with stage_col:
+    education_stage = st.selectbox(loc["stage"], options=loc["stages"])
+with age_col:
+    audience = st.text_input(loc["age"], placeholder=t["audience_age_year_placeholder"], max_chars=200)
+activity_type = st.radio(loc["setting"], options=[t["activity_type_classroom"], t["activity_type_visit"]], horizontal=True)
+is_visit = activity_type == t["activity_type_visit"]
+
 render_theme_selector(t)
+selected_venue = None
+if is_visit:
+    with st.expander(loc["discover"], expanded=bool(city and country)):
+        catalog = places_for(city, country, st.session_state.selected_theme)
+        if catalog:
+            st.caption(f'{loc["catalog"]} · {CHECKED_ON}')
+            catalog_choice = st.selectbox(loc["choose_venue"], [None, *catalog],
+                                         format_func=lambda v: loc["no_venue"] if v is None else v.name,
+                                         key="catalog_venue")
+            if catalog_choice:
+                selected_venue = catalog_choice.context()
+                st.caption(f'{loc["source"]}: {catalog_choice.source_url}')
+                st.caption(loc["verify"])
+        try:
+            provider = OSMVenueProvider.from_env()
+        except ValueError:
+            provider = None
+        if provider is None:
+            st.info(loc["unavailable"])
+        elif city.strip() and country.strip():
+            area_key = (city.strip(), country.strip())
+            if st.button(loc["search"]):
+                st.session_state.pop("local_areas", None)
+                st.session_state.pop("local_venues", None)
+                try:
+                    with st.spinner(loc["search"]):
+                        areas = provider.find_areas(*area_key)
+                    st.session_state.local_areas = (area_key, areas)
+                    if not areas:
+                        st.info(loc["empty_area"])
+                except Exception:
+                    st.warning(loc["failed"])
+            cached_areas = st.session_state.get("local_areas")
+            if cached_areas and cached_areas[0] == area_key and cached_areas[1]:
+                areas = cached_areas[1]
+                area = st.selectbox(loc["choose_area"], areas, format_func=lambda a: a.label)
+                radius = st.slider(loc["radius"], 1, 30, 10)
+                venue_key = (area_key, area, st.session_state.selected_theme, radius)
+                if st.button(loc["venues"]):
+                    st.session_state.pop("local_venues", None)
+                    try:
+                        with st.spinner(loc["venues"]):
+                            venues = provider.find_venues(area, st.session_state.selected_theme, radius)
+                        st.session_state.local_venues = (venue_key, venues)
+                        if not venues:
+                            st.info(loc["empty_venues"])
+                    except Exception:
+                        st.warning(loc["failed"])
+                cached_venues = st.session_state.get("local_venues")
+                if cached_venues and cached_venues[0] == venue_key and cached_venues[1]:
+                    chosen = st.selectbox(loc["choose_venue"], [None, *cached_venues[1]],
+                                          format_func=lambda v: loc["no_venue"] if v is None else v.name)
+                    st.caption("© OpenStreetMap contributors — https://www.openstreetmap.org/copyright")
+                    st.caption(loc["verify"])
+                    if chosen is not None:
+                        selected_venue = chosen.context()
+                        st.text(chosen.name)
+                        st.caption(f'{loc["source"]}: {chosen.source_url}')
+        else:
+            st.caption(loc["missing"])
 
-st.markdown(f"### {t.get('main_details', 'Dados principais')}")
-
+st.subheader(loc["context"])
 left_col, right_col = st.columns(2)
-
 with left_col:
-    school_name = st.text_input(t.get("school_name", "Nome da escola"))
-    goal = st.text_area(
-        t.get("goal", "Objetivo da atividade"),
-        placeholder=t.get("goal_placeholder", "Example"),
-    )
-    audience = st.text_input(
-        t.get("audience_age_year", "Faixa etária / ano"),
-        placeholder=t.get("audience_age_year_placeholder", "Example"),
-    )
-    subject_area = st.text_input(t.get("subject_area", "Disciplina / área principal"))
-    duration = st.slider(
-        t.get("duration", "Duração total (minutos)"),
-        min_value=15,
-        max_value=180,
-        value=60,
-        step=15,
-    )
+    school_name = st.text_input(t["school_name"])
+    goal = st.text_area(t["goal"], placeholder=t["goal_placeholder"], help=loc["goal_help"], max_chars=2000)
+    subject_area = st.text_input(t["subject_area"])
+    duration = st.slider(t["duration"], min_value=15, max_value=180, value=60, step=15)
 
 with right_col:
-    activity_type = st.radio(
-        t.get("activity_type", "Tipo de atividade"),
-        options=[
-            t.get("activity_type_visit", "Visita de estudo"),
-            t.get("activity_type_classroom", "Atividade em sala de aula"),
-        ],
-    )
-    teacher_name = st.text_input(t.get("teacher_name", "Professor responsável"))
-    emergency_contact = st.text_input(t.get("emergency_contact", "Contacto de emergência"))
-    meeting_time = st.text_input(t.get("meeting_time_optional", "Hora indicativa / opcional"))
+    teacher_name = st.text_input(t["teacher_name"])
+    emergency_contact = st.text_input(t["emergency_contact"])
+    meeting_time = st.text_input(t["meeting_time_optional"])
 
 st.markdown(f"### {t.get('transport_section', 'Transporte')}")
 
@@ -311,8 +369,8 @@ if suggested_subjects:
 include_image = st.checkbox(notice[1], value=False)
 if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
     st.session_state.result = None
-    if not goal.strip():
-        st.error(t["error_missing_goal"])
+    if bool(city.strip()) != bool(country.strip()):
+        st.error(loc["missing"])
     elif not audience.strip():
         st.error(t["error_missing_audience"])
     else:
@@ -326,8 +384,17 @@ if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
                     language=lang, activity_type=activity_type, subject_area=subject_area,
                     materials_needed=materials_needed, student_materials=student_materials,
                     student_count=student_count, transport_mode=transport_description,
+                    city=city, country=country, education_stage=education_stage, venue=selected_venue,
                 )
                 plan_text = render_plan(structured, lang)
+                if city.strip():
+                    plan_text = f'## {loc["area"]}\n{city.strip()}, {country.strip()} — {education_stage}\n\n' + plan_text
+                if selected_venue:
+                    attribution = "\n© OpenStreetMap contributors — https://www.openstreetmap.org/copyright" if selected_venue["source_url"].startswith("https://www.openstreetmap.org/") else ""
+                    plan_text += f'\n\n## {loc["source"]}\n{selected_venue["name"]}\n{selected_venue["source_url"]}{attribution}\n{loc["verify"]}'
+                export = {"plan": structured, "learning_context": {"city": city.strip(), "country": country.strip(),
+                          "education_stage": education_stage, "age_or_grade": audience,
+                          "venue": selected_venue, "venue_verification_required": bool(selected_venue)}}
                 banner = None
                 if include_image:
                     try:
@@ -354,7 +421,7 @@ if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
                         emergency_contact=emergency_contact, banner_path=banner, language=lang,
                     )
                 st.session_state.result = {
-                    "language": lang, "plan": plan_text, "structured": structured,
+                    "language": lang, "plan": plan_text, "structured": export,
                     "banner": banner, "paa": paa, "parents": parents, "is_classroom": is_classroom,
                 }
             except Exception:

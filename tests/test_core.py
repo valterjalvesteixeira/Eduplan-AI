@@ -64,7 +64,7 @@ class CoreTests(unittest.TestCase):
     def test_invalid_context_no_api_call(self):
         client = Mock()
         with self.assertRaises(ValueError):
-            generate_structured_plan(client=client, theme="Arts", goal="", audience="10 years", duration=30, language="pt")
+            generate_structured_plan(client=client, theme="Arts", goal="", audience="", duration=30, language="pt")
         client.chat.completions.create.assert_not_called()
 
     def test_image_bytes(self):

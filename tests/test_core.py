@@ -53,7 +53,7 @@ class CoreTests(unittest.TestCase):
     def test_mock_provider_four_languages(self):
         for lang, expected in [("pt", "Portuguese (Portugal)"), ("en", "English"), ("es", "Spanish"), ("fr", "French")]:
             client = Mock()
-            client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (example(), pass_verdict())]
+            client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop",message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (example(), pass_verdict())]
             plan = generate_structured_plan(client=client, theme="Science", goal="Explore", audience="10 years", duration=30, language=lang)
             self.assertEqual(plan, example())
             args = client.chat.completions.create.call_args_list[0].kwargs

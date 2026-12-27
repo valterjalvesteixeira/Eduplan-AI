@@ -272,3 +272,15 @@ are required; the report requires an unchanged approved review receipt. Actuals
 are session-local and bound to the reviewed plan. No longitudinal school
 dashboard, central storage, token/cost reporting, student assessment database or
 institutional authentication is implemented yet.
+
+### Robust validation programme (v2, phase 7)
+
+See [testing strategy and release gates](docs/testing-strategy.md).
+The offline matrix now exercises all 13 mandatory reviewer vetoes in all four
+supported languages (fail and uncertain). A separate 56-case synthetic corpus is
+ready for an explicitly authorised live reviewer benchmark. Run
+`python -m evaluation.run_review_benchmark` for a free dry-run inventory.
+Malformed generator JSON and altered review receipts block output. The live
+benchmark is **not** executed by CI and requires explicit `--live --max-calls`
+and a configured API key. Model semantic judgement, live end-to-end testing and
+educator sign-off remain outstanding.

@@ -10,7 +10,7 @@ from src.project_planner import build_project_context
 from src.venue_catalog import places_for
 
 def response(data):
-    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(data)))])
+    return SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop",message=SimpleNamespace(content=json.dumps(data)))])
 
 def context(**changes):
     return dict(theme="History", goal="Compare viewpoints", audience="12 years", duration=45, language="en",

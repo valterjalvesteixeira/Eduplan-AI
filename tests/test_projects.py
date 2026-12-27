@@ -53,7 +53,7 @@ class ProjectTests(unittest.TestCase):
         calls=[]
         def create(**kw):
             calls.append(kw)
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(fixture(c) if len(calls)==1 else pass_verdict())))])
+            return SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop",message=SimpleNamespace(content=json.dumps(fixture(c) if len(calls)==1 else pass_verdict())))])
         client=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
         result=generate_project(client=client,**inputs())
         self.assertEqual(len(calls),2)

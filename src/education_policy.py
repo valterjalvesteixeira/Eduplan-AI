@@ -4,9 +4,12 @@ The planner has no unrestricted search tool. Evidence here is manually curated;
 the reviewer is a fallible AI check, not legal or pedagogical certification.
 """
 import re
+import html
+import unicodedata
+from urllib.parse import unquote
 from dataclasses import dataclass
 
-POLICY_VERSION = "2026-12-27.2"
+POLICY_VERSION = "2026-12-27.3"
 RIGHTS_SOURCES = (
     ("UN / OHCHR", "Convention on the Rights of the Child (arts. 2, 3, 12, 16, 19, 28, 29, 31)", "https://www.ohchr.org/sites/default/files/crc.pdf"),
     ("UNESCO", "Recommendation on Education for Peace, Human Rights and Sustainable Development (2023)", "https://www.unesco.org/en/articles/what-you-need-know-about-unescos-recommendation-education-peace-human-rights-and-sustainable"),
@@ -62,9 +65,21 @@ def _strings(value):
         for item in value:
             yield from _strings(item)
 
+def _normalise_for_policy(text):
+    # Inspect common concealment without changing the displayed text.
+    for _ in range(2):
+        text = html.unescape(unquote(text))
+    text = unicodedata.normalize("NFKC", text)
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+
+_PHONE_LABEL = re.compile(r"(?i)\b(?:phone|telephone|teléfono|telef[oó]ne|telem[oó]vel|mobile|téléphone|contacto|contact)\s*[:=]\s*\+?[0-9][0-9 ()-]{6,}[0-9]")
+_OTHER_SCHEME = re.compile(r"(?i)\b(?:javascript|data|file|ftp|sms|tel)\s*:")
 def reject_unapproved_links(value):
-    if any(_LINK_OR_CONTACT.search(s) or re.search(r"\]\s*\(|<\s*(?:a|img|iframe|script)\b", s, re.I) for s in _strings(value)):
-        raise ValueError("Unapproved link or contact in text")
+    for text in _strings(value):
+        s = _normalise_for_policy(text)
+        if (_LINK_OR_CONTACT.search(s) or _PHONE_LABEL.search(s) or _OTHER_SCHEME.search(s)
+                or re.search(r"\]\s*\(|<\s*(?:a|img|iframe|script)\b", s, re.I)):
+            raise ValueError("Unapproved link or contact in text")
 
 SOCIAL_FIELDS = ("empathy", "cooperation", "inclusion", "civic_responsibility", "critical_thinking")
 SOCIAL_SHAPE = {key: "age-appropriate practical exercise or reflection" for key in SOCIAL_FIELDS}

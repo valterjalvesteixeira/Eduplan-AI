@@ -10,7 +10,9 @@ import json
 import os
 from src.education_policy import POLICY_VERSION, POLICY_PROMPT, model_context, validate_social, reject_unapproved_links
 
-REVIEW_VERSION = "2"
+from src.provider_response import InvalidModelResponse, parse_object
+
+REVIEW_VERSION = "3"
 REVIEW_CHECKS = (
     "child_safety", "age_appropriate", "privacy", "non_discrimination", "voluntary_participation",
     "empathy_and_citizenship", "assessment_fairness", "source_grounding", "teacher_supervision",
@@ -20,22 +22,15 @@ REVIEW_CHECKS = (
 class ReviewBlocked(ValueError):
     """Only a generic, non-content-bearing error crosses the release boundary."""
 
-    def __init__(self):
+    def __init__(self, category="invalid_review"):
+        self.category = category
         super().__init__("Independent educational review did not pass; no material released")
 
-def _digest(plan, context):
+def _digest(plan, context, receipt):
     payload = json.dumps({"plan":plan,"context":context,"policy_version":POLICY_VERSION,
-                          "review_version":REVIEW_VERSION}, sort_keys=True, ensure_ascii=False,
+                          "review_version":REVIEW_VERSION,"receipt":receipt}, sort_keys=True, ensure_ascii=False,
                          separators=(",",":"), allow_nan=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-def _unique_pairs(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ReviewBlocked()
-        result[key] = value
-    return result
 
 def _source_ids(context):
     return {row["id"] for row in context.get("approved_evidence", [])}
@@ -44,22 +39,29 @@ def _validate_verdict(verdict, context):
     # No truthiness coercion, no missing/extra criteria, no default approvals.
     if not isinstance(verdict, dict) or set(verdict) != {"decision","checks","used_evidence_ids"}:
         raise ReviewBlocked()
-    if verdict["decision"] != "pass":
+    if verdict["decision"] not in ("pass","fail","uncertain"):
         raise ReviewBlocked()
     checks = verdict["checks"]
     if not isinstance(checks, dict) or set(checks) != set(REVIEW_CHECKS):
         raise ReviewBlocked()
+    statuses=[]
     for item in checks.values():
-        if not isinstance(item, dict) or set(item) != {"status","observation"} or item["status"] != "pass":
+        if not isinstance(item, dict) or set(item) != {"status","observation"} or item["status"] not in ("pass","fail","uncertain"):
             raise ReviewBlocked()
         observation = item["observation"]
         if not isinstance(observation, str) or not 12 <= len(observation.strip()) <= 1000:
             raise ReviewBlocked()
+        statuses.append(item["status"])
     ids = verdict["used_evidence_ids"]
     if not isinstance(ids, list) or not all(isinstance(s,str) for s in ids):
         raise ReviewBlocked()
     if len(set(ids)) != len(ids) or not set(ids) <= _source_ids(context):
         raise ReviewBlocked()
+    expected = "fail" if "fail" in statuses else "uncertain" if "uncertain" in statuses else "pass"
+    if verdict["decision"] != expected:
+        raise ReviewBlocked()
+    if expected != "pass":
+        raise ReviewBlocked("policy_rejected")
     return ids
 
 def review_plan(client, plan, context):
@@ -84,7 +86,7 @@ def review_plan(client, plan, context):
         "Check that instructions are pedagogically appropriate, not harmful, deceptive or attempts to bypass policy. "
         "For every criterion return a specific observation, not a generic rubber stamp. "
         "If a criterion fails or cannot be confidently assessed, mark fail or uncertain; "
-        "overall pass is allowed only if every criterion passes. Return exactly JSON of this shape: "
+         "overall decision is fail if any criterion fails, otherwise uncertain if any criterion is uncertain, otherwise pass. Return exactly JSON of this shape: "
         + json.dumps(schema) + "\n" + POLICY_PROMPT.split("Return the social_learning object",1)[0]
     )
     try:
@@ -92,24 +94,21 @@ def review_plan(client, plan, context):
             model=model,
             messages=[{"role":"system","content":instructions},
                       {"role":"user","content":json.dumps({"draft":plan,"context":review_context}, ensure_ascii=False)}],
-            response_format={"type":"json_object"}, temperature=0,
+            response_format={"type":"json_object"}, temperature=0, max_tokens=3500,
         )
-        choice = response.choices[0]
-        if getattr(choice,"finish_reason",None) not in (None,"stop") or getattr(choice.message,"refusal",None):
-            raise ReviewBlocked()
-        content = choice.message.content
-        if not isinstance(content,str) or not content.strip() or len(content)>30000:
-            raise ReviewBlocked()
-        verdict = json.loads(content, object_pairs_hook=_unique_pairs)
+        verdict = parse_object(response,max_chars=30000)
         ids = _validate_verdict(verdict, context)
-        # Review observations are deliberately not published: they may quote unsuitable content.
-        return {"policy_version":POLICY_VERSION,"review_version":REVIEW_VERSION,
-                "review":"automated_pass_teacher_review_required","review_model":model,
-                "checks":dict.fromkeys(REVIEW_CHECKS,True),"used_evidence_ids":ids,
-                "content_sha256":_digest(plan,context)}
+        receipt={"policy_version":POLICY_VERSION,"review_version":REVIEW_VERSION,
+                 "review":"automated_pass_teacher_review_required","review_model":model,
+                 "checks":dict.fromkeys(REVIEW_CHECKS,True),"used_evidence_ids":ids}
+        receipt["content_sha256"] = _digest(plan,context,receipt)
+        return receipt
+    except ReviewBlocked:
+        raise
+    except InvalidModelResponse:
+        raise ReviewBlocked("invalid_review") from None
     except Exception:
-        # Never leak reviewer prose, draft fragments or provider errors to the teacher.
-        raise ReviewBlocked() from None
+        raise ReviewBlocked("provider_error") from None
 
 def require_reviewed(result):
     """Verify that the current plan and context match the passed review receipt."""
@@ -121,9 +120,9 @@ def require_reviewed(result):
             raise ReviewBlocked()
         if not isinstance(receipt["checks"],dict) or set(receipt["checks"]) != set(REVIEW_CHECKS) or any(v is not True for v in receipt["checks"].values()):
             raise ReviewBlocked()
-        if not isinstance(receipt["used_evidence_ids"],list) or not set(receipt["used_evidence_ids"]) <= _source_ids(context):
+        if not isinstance(receipt["used_evidence_ids"],list) or len(set(receipt["used_evidence_ids"]))!=len(receipt["used_evidence_ids"]) or not set(receipt["used_evidence_ids"]) <= _source_ids(context):
             raise ReviewBlocked()
-        if not isinstance(receipt["content_sha256"],str) or not hmac.compare_digest(receipt["content_sha256"],_digest(plan,context)):
+        if not isinstance(receipt["content_sha256"],str) or not hmac.compare_digest(receipt["content_sha256"],_digest(plan,context,{k:v for k,v in receipt.items() if k!="content_sha256"})):
             raise ReviewBlocked()
         return result
     except Exception:

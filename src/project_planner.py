@@ -8,6 +8,7 @@ from src.planner import build_context
 from src.education_policy import (RICHMOND, WOODLAND, POLICY_PROMPT, SOCIAL_SHAPE,
                                   validate_social, reject_unapproved_links, approved_evidence, model_context)
 from src.review_agent import review_plan, require_reviewed
+from src.provider_response import parse_object
 
 # Richmond's appendix lists native or probably native plants; the woodland guide
 # documents common London woodland taxa. Neither proves presence at a chosen site.
@@ -149,8 +150,5 @@ def generate_project(*, client=None, review_client=None, **fields):
         messages=[{"role":"system","content":system}, {"role":"user","content":json.dumps(model_context(context), ensure_ascii=False)}],
         response_format={"type":"json_object"}, temperature=0.3, max_tokens=12000,
     )
-    content = response.choices[0].message.content
-    if not content:
-        raise ValueError("Empty project response")
-    plan = validate_project(json.loads(content), context)
+    plan = validate_project(parse_object(response), context)
     return require_reviewed({"context": context, "plan": plan, "policy": review_plan(review_client if review_client is not None else client, plan, context)})

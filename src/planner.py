@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from src.education_policy import (POLICY_PROMPT, SOCIAL_SHAPE, validate_social, reject_unapproved_links, approved_evidence, model_context, social_section, evidence_section, DRAFT_NOTICE)
 
 from src.review_agent import review_plan, require_reviewed
+from src.provider_response import parse_object
 
 LANGUAGES = {"pt": "Portuguese (Portugal)", "en": "English", "es": "Spanish", "fr": "French"}
 FIELDS = ("summary", "objectives", "subjects", "skills", "materials", "steps",
@@ -142,10 +143,7 @@ def generate_reviewed_activity(*, client=None, review_client=None, **context_fie
                   {"role": "user", "content": json.dumps(model_context(context), ensure_ascii=False)}],
         response_format={"type": "json_object"}, temperature=0.4,
     )
-    content = response.choices[0].message.content
-    if not content:
-        raise ValueError("Empty plan response")
-    plan = validate_plan(json.loads(content), context["duration_minutes"])
+    plan = validate_plan(parse_object(response), context["duration_minutes"])
     receipt = review_plan(review_client if review_client is not None else client, plan, context)
     return require_reviewed({"plan":plan,"context":context,"policy":receipt})
 

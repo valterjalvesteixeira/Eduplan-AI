@@ -60,7 +60,7 @@ class LocationTests(unittest.TestCase):
         plan["summary"] = "Example"
         plan["social_learning"] = SOCIAL_SHAPE.copy()
         plan["steps"] = [{"minutes": 30, "activity": "Explore"}]
-        client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (plan, pass_verdict())]
+        client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop",message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (plan, pass_verdict())]
         generate_structured_plan(client=client, theme="History", goal="", audience="10 years", duration=30, language="en",
             city="Sydney", country="Australia", education_stage="Primary",
             venue=places_for("Sydney","Australia","science")[0].context())

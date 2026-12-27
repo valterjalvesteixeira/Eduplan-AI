@@ -6,8 +6,9 @@ from src.i18n import get_text
 from src.local_i18n import LOCAL
 from src.project_ui import UI as PROJECT_UI, render_project_ui
 from src.venue_catalog import places_for, CHECKED_ON
-from src.planner import calculate_cost, generate_structured_plan, render_plan
-from src.education_policy import approved_evidence, DRAFT_NOTICE
+from src.planner import calculate_cost, generate_reviewed_activity, render_reviewed_activity
+from src.education_policy import DRAFT_NOTICE
+from src.review_agent import ReviewBlocked, BLOCKED_MESSAGE, review_message
 from src.pdf_generator import (
     generate_paa_pdf,
     generate_parents_materials_pdf,
@@ -344,15 +345,16 @@ if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
                 lang = st.session_state.language
                 theme_label = get_theme_label(st.session_state.selected_theme, lang)
                 transport_description = public_transport_type or transport_mode
-                structured = generate_structured_plan(
+                reviewed = generate_reviewed_activity(
                     theme=theme_label, goal=goal, audience=audience, duration=duration,
                     language=lang, activity_type=activity_type, subject_area=subject_area,
                     materials_needed=materials_needed, student_materials=student_materials,
                     student_count=student_count, transport_mode=transport_description,
                     city=city, country=country, education_stage=education_stage, venue=selected_venue,
                 )
-                evidence = approved_evidence(city, country, selected_venue)
-                plan_text = render_plan(structured, lang, evidence)
+                structured = reviewed["plan"]
+                evidence = reviewed["context"]["approved_evidence"]
+                plan_text = render_reviewed_activity(reviewed, lang)
                 if city.strip():
                     plan_text = f'## {loc["area"]}\n{city.strip()}, {country.strip()} — {education_stage}\n\n' + plan_text
                 if selected_venue:
@@ -361,7 +363,7 @@ if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
                 export = {"plan": structured, "learning_context": {"city": city.strip(), "country": country.strip(),
                           "education_stage": education_stage, "age_or_grade": audience,
                           "venue": selected_venue, "venue_verification_required": bool(selected_venue)},
-                          "approved_evidence": evidence, "status": "automated_pass_teacher_review_required"}
+                          "approved_evidence": evidence, "context": reviewed["context"], "policy": reviewed["policy"], "status": "automated_pass_teacher_review_required"}
                 banner = None
                 paa = generate_paa_pdf(
                     school_name=school_name, activity_type=activity_type, theme=theme_label,
@@ -384,8 +386,10 @@ if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
                     )
                 st.session_state.result = {
                     "language": lang, "plan": plan_text, "structured": export,
-                    "banner": banner, "paa": paa, "parents": parents, "is_classroom": is_classroom,
+                    "banner": banner, "paa": paa, "parents": parents, "is_classroom": is_classroom, "reviewed":reviewed,
                 }
+            except ReviewBlocked:
+                st.error(BLOCKED_MESSAGE[lang])
             except Exception:
                 st.error(notice[2])
 
@@ -393,6 +397,7 @@ result = st.session_state.result
 if result:
     rt = get_text(result["language"])
     st.caption(notice[4])
+    st.success(review_message(result["reviewed"], result["language"]))
     st.warning(DRAFT_NOTICE[result["language"]])
     if result["banner"]:
         st.image(result["banner"], width=560)

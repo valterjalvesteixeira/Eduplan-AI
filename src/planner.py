@@ -6,7 +6,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from src.education_policy import (POLICY_PROMPT, SOCIAL_SHAPE, validate_social, reject_unapproved_links, approved_evidence, review_plan, model_context, social_section, evidence_section, DRAFT_NOTICE)
+from src.education_policy import (POLICY_PROMPT, SOCIAL_SHAPE, validate_social, reject_unapproved_links, approved_evidence, model_context, social_section, evidence_section, DRAFT_NOTICE)
+
+from src.review_agent import review_plan, require_reviewed
 
 LANGUAGES = {"pt": "Portuguese (Portugal)", "en": "English", "es": "Spanish", "fr": "French"}
 FIELDS = ("summary", "objectives", "subjects", "skills", "materials", "steps",
@@ -108,7 +110,7 @@ def render_plan(plan: dict, language: str, evidence=()) -> str:
         sections.append(f"## {heading}\n{body}")
     return "\n\n".join(sections)
 
-def generate_structured_plan(*, client=None, **context_fields) -> dict:
+def generate_reviewed_activity(*, client=None, review_client=None, **context_fields) -> dict:
     context = build_context(**context_fields)
     if client is None:
         from openai import OpenAI
@@ -144,5 +146,15 @@ def generate_structured_plan(*, client=None, **context_fields) -> dict:
     if not content:
         raise ValueError("Empty plan response")
     plan = validate_plan(json.loads(content), context["duration_minutes"])
-    review_plan(client, plan, context)
-    return plan
+    receipt = review_plan(review_client if review_client is not None else client, plan, context)
+    return require_reviewed({"plan":plan,"context":context,"policy":receipt})
+
+def generate_structured_plan(**kwargs):
+    """Compatibility: return plan content only after the mandatory review."""
+    return generate_reviewed_activity(**kwargs)["plan"]
+
+def render_reviewed_activity(result, language):
+    require_reviewed(result)
+    if result["context"]["language"] != LANGUAGES[language]:
+        raise ValueError("Reviewed language mismatch")
+    return render_plan(result["plan"], language, result["context"]["approved_evidence"])

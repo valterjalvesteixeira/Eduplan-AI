@@ -2,8 +2,9 @@ import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock
-from src.education_policy import (REVIEW_CHECKS, SOCIAL_SHAPE, approved_evidence, reject_unapproved_links,
-                                  review_plan, model_context)
+from src.education_policy import SOCIAL_SHAPE, approved_evidence, reject_unapproved_links, model_context
+from src.review_agent import REVIEW_CHECKS, review_plan
+from review_fixtures import pass_verdict
 from src.planner import generate_structured_plan, build_context
 from src.project_planner import build_project_context
 from src.venue_catalog import places_for
@@ -52,7 +53,7 @@ class EducationPolicyTests(unittest.TestCase):
             with self.subTest(verdict=verdict), self.assertRaises(ValueError):
                 review_plan(client,plan,{"audience":"10 years","approved_evidence":[]})
         client=Mock()
-        client.chat.completions.create.return_value=response(dict.fromkeys(REVIEW_CHECKS,True))
+        client.chat.completions.create.return_value=response(pass_verdict())
         self.assertEqual(review_plan(client,plan,{})["review"], "automated_pass_teacher_review_required")
 
     def test_no_model_url_access(self):

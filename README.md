@@ -240,3 +240,14 @@ invalid or negative checks. This incurs an additional text-model call; configure
 `EDUPLAN_REVIEW_MODEL` if needed. The review is fallible. Teacher supervision and
 review remain mandatory; student PDF downloading requires an acknowledgment.
 No UN/UNICEF/UNESCO approval, certification or legal compliance is claimed.
+
+### Independent review agent (v2, phase 5)
+
+A separate review module receives the full validated draft and pedagogical context.
+It has veto authority across 13 mandatory criteria and must provide a specific
+observation for each. Failed, uncertain, incomplete, interrupted or refused reviews
+return no new teaching materials. Approved plans carry a versioned review receipt
+with a content/context digest and approved evidence IDs; project exports and the
+activity UI/CLI verify the receipt. Set `EDUPLAN_REVIEW_MODEL` to configure a distinct
+model; default is the same model in a separate request. The result remains a
+teacher-review draft. See [policy and limits](docs/education-policy.md#phase-5--independent-educational-reviewer-version-2026-12-272).

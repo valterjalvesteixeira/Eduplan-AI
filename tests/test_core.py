@@ -5,7 +5,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from src.planner import FIELDS, calculate_cost, generate_structured_plan, render_plan, validate_plan
-from src.education_policy import SOCIAL_SHAPE, REVIEW_CHECKS
+from src.education_policy import SOCIAL_SHAPE
+from review_fixtures import pass_verdict
 from src.image_generator import generate_activity_image
 from src.pdf_generator import generate_paa_pdf, generate_parents_authorization_pdf, generate_parents_materials_pdf
 
@@ -52,7 +53,7 @@ class CoreTests(unittest.TestCase):
     def test_mock_provider_four_languages(self):
         for lang, expected in [("pt", "Portuguese (Portugal)"), ("en", "English"), ("es", "Spanish"), ("fr", "French")]:
             client = Mock()
-            client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (example(), dict.fromkeys(REVIEW_CHECKS, True))]
+            client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (example(), pass_verdict())]
             plan = generate_structured_plan(client=client, theme="Science", goal="Explore", audience="10 years", duration=30, language=lang)
             self.assertEqual(plan, example())
             args = client.chat.completions.create.call_args_list[0].kwargs

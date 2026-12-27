@@ -1,8 +1,9 @@
 """Command-line entry point using the same planning engine as the web interface."""
 import argparse
 import json
-from src.planner import generate_structured_plan, build_context
-from src.education_policy import DRAFT_NOTICE, POLICY_VERSION
+from src.planner import generate_reviewed_activity
+from src.education_policy import DRAFT_NOTICE
+from src.review_agent import ReviewBlocked, require_reviewed
 
 def main():
     parser = argparse.ArgumentParser(description="EduPlan AI")
@@ -16,9 +17,11 @@ def main():
     parser.add_argument("--duration", type=int, default=60)
     parser.add_argument("--language", choices=["pt", "en", "es", "fr"], default="en")
     args = parser.parse_args()
-    plan = generate_structured_plan(**vars(args))
-    context = build_context(**vars(args))
-    print(json.dumps({"plan":plan,"approved_evidence":context["approved_evidence"],"policy_version":POLICY_VERSION,"status":"automated_pass_teacher_review_required","notice":DRAFT_NOTICE[args.language]}, ensure_ascii=False, indent=2))
+    try:
+        result = require_reviewed(generate_reviewed_activity(**vars(args)))
+    except ReviewBlocked:
+        parser.exit(2, "Independent educational review blocked release.\n")
+    print(json.dumps({**result,"notice":DRAFT_NOTICE[args.language]}, ensure_ascii=False, indent=2))
 
 if __name__ == "__main__":
     main()

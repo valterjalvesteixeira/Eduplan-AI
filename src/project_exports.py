@@ -1,4 +1,5 @@
 """Teacher guide and student workbook with deterministic timing and research slots."""
+from src.review_agent import require_reviewed
 from src.pdf_generator import _build_pdf
 from src.education_policy import DRAFT_NOTICE, social_section, evidence_section
 
@@ -10,6 +11,7 @@ LABELS = {
 }
 
 def project_sections(result, language, student=False):
+    require_reviewed(result)
     p, c = result["plan"], result["context"]
     h = LABELS[language]
     bullets = lambda values: "\n".join("• " + val for val in values)

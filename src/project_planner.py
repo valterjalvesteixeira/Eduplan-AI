@@ -6,7 +6,8 @@ from dotenv import load_dotenv
 from src.planner import build_context
 
 from src.education_policy import (RICHMOND, WOODLAND, POLICY_PROMPT, SOCIAL_SHAPE,
-                                  validate_social, reject_unapproved_links, approved_evidence, review_plan, model_context)
+                                  validate_social, reject_unapproved_links, approved_evidence, model_context)
+from src.review_agent import review_plan, require_reviewed
 
 # Richmond's appendix lists native or probably native plants; the woodland guide
 # documents common London woodland taxa. Neither proves presence at a chosen site.
@@ -118,7 +119,7 @@ def validate_project(plan, context):
     reject_unapproved_links(plan)
     return plan
 
-def generate_project(*, client=None, **fields):
+def generate_project(*, client=None, review_client=None, **fields):
     context = build_project_context(**fields)
     if client is None:
         from openai import OpenAI
@@ -152,4 +153,4 @@ def generate_project(*, client=None, **fields):
     if not content:
         raise ValueError("Empty project response")
     plan = validate_project(json.loads(content), context)
-    return {"context": context, "plan": plan, "policy": review_plan(client, plan, context)}
+    return require_reviewed({"context": context, "plan": plan, "policy": review_plan(review_client if review_client is not None else client, plan, context)})

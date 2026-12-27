@@ -7,7 +7,8 @@ from urllib.parse import parse_qs, urlparse
 
 from src.local_places import Area, OSMVenueProvider
 from src.venue_catalog import places_for
-from src.education_policy import SOCIAL_SHAPE, REVIEW_CHECKS
+from src.education_policy import SOCIAL_SHAPE
+from review_fixtures import pass_verdict
 from src.planner import FIELDS, build_context, generate_structured_plan
 
 def provider_response(data):
@@ -59,7 +60,7 @@ class LocationTests(unittest.TestCase):
         plan["summary"] = "Example"
         plan["social_learning"] = SOCIAL_SHAPE.copy()
         plan["steps"] = [{"minutes": 30, "activity": "Explore"}]
-        client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (plan, dict.fromkeys(REVIEW_CHECKS, True))]
+        client.chat.completions.create.side_effect = [SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]) for payload in (plan, pass_verdict())]
         generate_structured_plan(client=client, theme="History", goal="", audience="10 years", duration=30, language="en",
             city="Sydney", country="Australia", education_stage="Primary",
             venue=places_for("Sydney","Australia","science")[0].context())

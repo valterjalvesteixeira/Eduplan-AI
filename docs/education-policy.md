@@ -1,5 +1,5 @@
 # EduPlan AI — educational integrity and child-rights policy
-Version 2026-12-27.1. Applies to single activities and multi-session projects.
+Version 2026-12-27.2. Applies to single activities and multi-session projects.
 
 ## Governing references
 - [UN Convention on the Rights of the Child](https://www.ohchr.org/sites/default/files/crc.pdf): arts. 2 (non-discrimination), 3 (best interests), 12 (participation), 16 (privacy), 19 (protection), 28–29 (education), 31 (play and cultural participation).
@@ -21,3 +21,40 @@ Each plan includes perspective-taking/empathy, cooperation, inclusion, civic res
 - A separate model request checks safety, age, privacy, inclusion, voluntary participation, social competencies, fair assessment, source grounding and supervision. All values must be exactly true; unknown, malformed, missing or rejected reviews prevent output.
 - Every project PDF and rendered activity is a draft. The UI requires teacher acknowledgment to enable student-workbook downloading. This is a UI gate, not tamper-proof authorisation, and JSON is still a teacher-facing draft.
 - AI reviewers can miss unsafe content or hallucinations. The link filter is not full PII detection or a security boundary. Do not enter personal data. No automatic legal compliance, clinical safety, curriculum certification or exhaustive source validation is claimed. Live adversarial tests, educator reviews, full child-rights impact assessment, privacy/security design, incident response and ongoing monitoring remain required before production. Model calls in tests are mocked.
+
+## Phase 5 — independent educational reviewer (version 2026-12-27.2)
+
+The generation and review roles are now separate modules and separate model requests.
+The reviewer gets the complete validated pedagogical context and draft, not the
+generator's conversation or self-assessment. It has no tools for external research
+and cannot modify a draft or grant exceptions to the policy. The operator may choose
+a different model with `EDUPLAN_REVIEW_MODEL`; by default it is the same provider
+and model in a separate request. This is role/context separation, not guaranteed
+independence of underlying model errors.
+
+The reviewer must return a pass/fail/uncertain decision and a concrete observation
+for each of 13 non-compensating criteria: child safety, age appropriateness, privacy,
+non-discrimination, voluntary participation, empathy/citizenship, fair assessment,
+grounding in approved evidence, teacher supervision, goal alignment, pedagogical
+quality, practical feasibility and instruction integrity. Only an explicit pass for
+every criterion can release a plan. The reviewer identifies approved evidence IDs
+used; unknown IDs, duplicated JSON keys, malformed results, missing observations,
+provider refusal, truncated responses and provider errors block delivery. No rejected
+draft or reviewer prose is displayed. The teacher can reformulate and regenerate;
+there is no automatic override or unlimited retry.
+
+Every approved plan receives a versioned review receipt (model name, criteria,
+evidence IDs and SHA-256 of the entire plan and teaching context). Rendering and
+project PDF creation verify the receipt; modified material requires a new review.
+The UI and CLI only deliver results after approval. The plain render helper and
+administrative PDF builders are library utilities, not authorisation endpoints.
+The digest detects changes in the normal trusted application flow; it is **not**
+a signed attestation, proof of human review or protection against a hostile operator
+who can modify code and receipts. The teacher retains responsibility for safeguarding,
+accuracy and classroom suitability, and the student workbook acknowledgment remains.
+
+Automated tests simulate accepted, failed, uncertain and malformed reviews, provider
+failure, source-ID fabrication, draft/context tampering and separate model calls.
+They test flow enforcement, not the real model's judgement. Live adversarial evaluation
+across languages/ages/subjects, educator validation and a secure server-side release
+mechanism are necessary before commercial use.

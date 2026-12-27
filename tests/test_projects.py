@@ -2,7 +2,8 @@ import copy
 import json
 import unittest
 from types import SimpleNamespace
-from src.education_policy import SOCIAL_SHAPE, REVIEW_CHECKS
+from src.education_policy import SOCIAL_SHAPE
+from review_fixtures import pass_verdict
 from src.project_planner import build_project_context, generate_project, validate_project
 from src.project_exports import project_pdf, render_project
 
@@ -52,7 +53,7 @@ class ProjectTests(unittest.TestCase):
         calls=[]
         def create(**kw):
             calls.append(kw)
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(fixture(c) if len(calls)==1 else dict.fromkeys(REVIEW_CHECKS,True))))])
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(fixture(c) if len(calls)==1 else pass_verdict())))])
         client=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
         result=generate_project(client=client,**inputs())
         self.assertEqual(len(calls),2)

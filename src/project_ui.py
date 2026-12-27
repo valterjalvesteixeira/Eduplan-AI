@@ -1,10 +1,12 @@
 """Project workflow, separate from the single-activity and administrative form."""
 import json
+from time import perf_counter
 import streamlit as st
 from src.project_planner import generate_project
 from src.project_exports import project_pdf, render_project
 from src.education_policy import DRAFT_NOTICE
 from src.review_agent import ReviewBlocked, BLOCKED_MESSAGE, review_message
+from src.reporting_ui import record_ui_attempt, show_educational_report
 
 UI = {
     "en": ("Planning mode", "Single activity", "Multi-session project", "Project goal / topic", "Number of sessions", "Minutes per session", "Work mode", "Individual", "Group", "Target group size", "Class size", "Species research project", "Number of distinct species", "Species coverage", "Per student / group", "Across the class", "Generate project", "Download teacher guide (PDF)", "Download student workbook (PDF)", "Download project (JSON)", "Review the generated content and sources before teaching.", "Planning failed. Check inputs and API configuration. No material released.", "No verified catalog for some locations; research slots will remain unnamed.", "Total teaching time"),
@@ -32,6 +34,7 @@ def render_project_ui(*, language, theme, city, country, audience, education_sta
     if st.button(u[16], use_container_width=True):
         st.session_state.pop("project_result", None)
         st.session_state.pop("project_teacher_approved", None)
+        started=perf_counter()
         try:
             with st.spinner(u[16]):
                 result = generate_project(theme=theme, goal=goal, audience=audience, duration=duration,
@@ -43,9 +46,12 @@ def render_project_ui(*, language, theme, city, country, audience, education_sta
                 student = project_pdf(result, language, student=True)
                 st.session_state.pop("project_teacher_approved", None)
                 st.session_state.project_result = (result, language, teacher, student)
+                record_ui_attempt("project","released",perf_counter()-started)
         except ReviewBlocked:
+            record_ui_attempt("project","blocked",perf_counter()-started)
             st.error(BLOCKED_MESSAGE[language])
         except Exception:
+            record_ui_attempt("project","error",perf_counter()-started)
             st.error(u[21])
     if st.session_state.get("project_result"):
         result, lang, teacher, student = st.session_state.project_result
@@ -60,3 +66,5 @@ def render_project_ui(*, language, theme, city, country, audience, education_sta
                                 "fr":"J’ai vérifié le matériel, la protection des élèves et les sources autorisées."}[lang], key="project_teacher_approved")
         st.download_button(r[18], student, "eduplan_student_workbook.pdf", "application/pdf", disabled=not approved)
         st.download_button(r[19], json.dumps(result, ensure_ascii=False, indent=2), "eduplan_project.json", "application/json")
+
+        show_educational_report(result, lang)

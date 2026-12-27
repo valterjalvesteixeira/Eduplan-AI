@@ -1,10 +1,12 @@
 import json
+from time import perf_counter
 import streamlit as st
 from pathlib import Path
 
 from src.i18n import get_text
 from src.local_i18n import LOCAL
 from src.project_ui import UI as PROJECT_UI, render_project_ui
+from src.reporting_ui import UI as REPORT_UI, record_ui_attempt, show_operations, show_educational_report
 from src.venue_catalog import places_for, CHECKED_ON
 from src.planner import calculate_cost, generate_reviewed_activity, render_reviewed_activity
 from src.education_policy import DRAFT_NOTICE
@@ -215,7 +217,15 @@ activity_type = st.radio(loc["setting"], options=[t["activity_type_classroom"], 
 is_visit = activity_type == t["activity_type_visit"]
 
 project_labels = PROJECT_UI[language]
-planning_mode = st.radio(project_labels[0], ["single", "project"], format_func=lambda v: project_labels[1 if v == "single" else 2], horizontal=True, key="planning_mode")
+planning_mode = st.radio(project_labels[0], ["single", "project", "reports"], format_func=lambda v: REPORT_UI[language][0] if v=="reports" else project_labels[1 if v == "single" else 2], horizontal=True, key="planning_mode")
+if planning_mode == "reports":
+    show_operations(language)
+    if st.session_state.get("result"):
+        show_educational_report(st.session_state.result["reviewed"], st.session_state.result["language"])
+    if st.session_state.get("project_result"):
+        project, lang, _, _ = st.session_state.project_result
+        show_educational_report(project, lang)
+    st.stop()
 render_theme_selector(t)
 selected_venue = None
 if is_visit:
@@ -341,6 +351,7 @@ if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
         st.error(t["error_missing_audience"])
     else:
         with st.spinner(t["progress_generating"]):
+            started=perf_counter()
             try:
                 lang = st.session_state.language
                 theme_label = get_theme_label(st.session_state.selected_theme, lang)
@@ -388,9 +399,12 @@ if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
                     "language": lang, "plan": plan_text, "structured": export,
                     "banner": banner, "paa": paa, "parents": parents, "is_classroom": is_classroom, "reviewed":reviewed,
                 }
+                record_ui_attempt("activity","released",perf_counter()-started)
             except ReviewBlocked:
+                record_ui_attempt("activity","blocked",perf_counter()-started)
                 st.error(BLOCKED_MESSAGE[lang])
             except Exception:
+                record_ui_attempt("activity","error",perf_counter()-started)
                 st.error(notice[2])
 
 result = st.session_state.result
@@ -410,3 +424,5 @@ if result:
         filename = "parents_materials_file" if result["is_classroom"] else "parents_authorization_file"
         st.download_button(rt[label], result["parents"], rt[filename], "application/pdf", use_container_width=True)
     st.download_button(notice[5], json.dumps(result["structured"], ensure_ascii=False, indent=2), "educational_plan.json", "application/json")
+
+    show_educational_report(result["reviewed"], result["language"])

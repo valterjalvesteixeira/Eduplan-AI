@@ -36,5 +36,15 @@ class UIFlowTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any(x.label == "Number of distinct species" and x.value == 10 for x in app.number_input))
 
+    def test_reporting_mode_empty_session(self):
+        from streamlit.testing.v1 import AppTest
+        app_path = str(Path(__file__).resolve().parents[1] / "app.py")
+        app = AppTest.from_file(app_path).run()
+        app.radio(key="planning_mode").set_value("reports")
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any(x.value == "Operational analytics — this browser session" for x in app.subheader))
+        self.assertEqual(len([x for x in app.metric if x.label == "Attempts"]),2)
+
 if __name__ == "__main__":
     unittest.main()

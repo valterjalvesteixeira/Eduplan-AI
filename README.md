@@ -251,3 +251,24 @@ with a content/context digest and approved evidence IDs; project exports and the
 activity UI/CLI verify the receipt. Set `EDUPLAN_REVIEW_MODEL` to configure a distinct
 model; default is the same model in a separate request. The result remains a
 teacher-review draft. See [policy and limits](docs/education-policy.md#phase-5--independent-educational-reviewer-version-2026-12-272).
+
+### Reports and analytics (v2, phase 6)
+
+The third planning mode **Reports and analytics** shows the current browser
+session's generation attempts, released plans, independent-review blocks, other
+errors and average end-to-end attempt duration, split by activity/project. The CSV
+contains aggregated counters only. No central telemetry, event log, identifiers,
+raw prompts, personal data or per-child analytics are collected by this feature.
+Counters can be cleared; they are lost when the Streamlit session ends.
+
+Each reviewed activity/project also has a deterministic educational report with
+planned sessions, time, objectives, class size, work units (projects), available
+and reviewer-reported used source counts, automated check count and presentation
+time. The teacher may enter aggregate actual sessions, time, objectives addressed
+and work units submitted. Unrecorded actuals are distinct from zero. Reports show
+completion and time variance, not measured learning, personality or empathy.
+PDF and spreadsheet-compatible CSV exports are available. No further AI calls
+are required; the report requires an unchanged approved review receipt. Actuals
+are session-local and bound to the reviewed plan. No longitudinal school
+dashboard, central storage, token/cost reporting, student assessment database or
+institutional authentication is implemented yet.

@@ -1,10 +1,9 @@
-import time
-import re
+import json
 import streamlit as st
 from pathlib import Path
 
 from src.i18n import get_text
-from src.planner import generate_plan
+from src.planner import calculate_cost, generate_structured_plan, render_plan
 from src.image_generator import generate_activity_image
 from src.pdf_generator import (
     generate_paa_pdf,
@@ -14,7 +13,7 @@ from src.pdf_generator import (
 
 st.set_page_config(page_title="EduPlan AI", layout="wide")
 
-ASSETS_DIR = Path("assets")
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 THEMES_DIR = ASSETS_DIR / "themes"
 
 theme_files = {
@@ -29,66 +28,25 @@ theme_files = {
 }
 
 THEME_LABELS = {
-    "pt": {
-        "food": "Food",
-        "history": "History",
-        "science": "Science",
-        "environment": "Environment",
-        "arts": "Arts",
-        "heritage": "Heritage",
-        "sport": "Sport",
-        "technology": "Technology",
-    },
-    "en": {
-        "food": "Food",
-        "history": "History",
-        "science": "Science",
-        "environment": "Environment",
-        "arts": "Arts",
-        "heritage": "Heritage",
-        "sport": "Sport",
-        "technology": "Technology",
-    },
-    "es": {
-        "food": "Food",
-        "history": "History",
-        "science": "Science",
-        "environment": "Environment",
-        "arts": "Arts",
-        "heritage": "Heritage",
-        "sport": "Sport",
-        "technology": "Technology",
-    },
-    "fr": {
-        "food": "Food",
-        "history": "History",
-        "science": "Science",
-        "environment": "Environment",
-        "arts": "Arts",
-        "heritage": "Heritage",
-        "sport": "Sport",
-        "technology": "Technology",
-    },
+    lang: dict(zip(theme_files, names))
+    for lang, names in {
+        "pt": ["Alimentação", "História", "Ciência", "Ambiente", "Artes", "Património", "Desporto", "Tecnologia"],
+        "en": ["Food", "History", "Science", "Environment", "Arts", "Heritage", "Sport", "Technology"],
+        "es": ["Alimentación", "Historia", "Ciencia", "Medio ambiente", "Artes", "Patrimonio", "Deporte", "Tecnología"],
+        "fr": ["Alimentation", "Histoire", "Science", "Environnement", "Arts", "Patrimoine", "Sport", "Technologie"],
+    }.items()
 }
 
-if "language" not in st.session_state:
-    st.session_state.language = "pt"
+for key, default in {"language": "pt", "selected_theme": "food", "result": None}.items():
+    if key not in st.session_state:
+        st.session_state[key] = default
 
-if "selected_theme" not in st.session_state:
-    st.session_state.selected_theme = "food"
-
-if "generated_plan" not in st.session_state:
-    st.session_state.generated_plan = None
-
-if "generated_banner" not in st.session_state:
-    st.session_state.generated_banner = None
-
-if "illustration_prompt" not in st.session_state:
-    st.session_state.illustration_prompt = None
-
-if "generated_post_visit" not in st.session_state:
-    st.session_state.generated_post_visit = None
-
+NOTICES = {
+    "pt": ("Não introduza nomes, contactos ou dados pessoais nos campos enviados à IA. Os documentos devem ser revistos pelo professor.", "Gerar imagem ilustrativa (pode ter custo adicional)", "Não foi possível gerar o plano. Verifique a configuração e tente novamente.", "Imagem indisponível. O plano foi mantido.", "Plano e PDFs correspondem aos dados no momento da geração. Gere novamente após editar.", "Descarregar plano JSON"),
+    "en": ("Do not enter names, contacts or personal data in AI fields. Teachers must review the documents.", "Generate illustration (may incur extra cost)", "Could not generate the plan. Check configuration and try again.", "Image unavailable. Your plan was retained.", "Plan and PDFs use the inputs at generation time. Regenerate after editing.", "Download JSON plan"),
+    "es": ("No introduzca nombres, contactos ni datos personales en los campos de IA. El docente debe revisar los documentos.", "Generar ilustración (puede tener un coste adicional)", "No se pudo generar el plan. Revise la configuración e inténtelo de nuevo.", "Imagen no disponible. El plan se conserva.", "El plan y los PDF corresponden a los datos al generarlos. Genere de nuevo tras editar.", "Descargar plan JSON"),
+    "fr": ("Ne saisissez pas de noms, contacts ou données personnelles dans les champs IA. Les documents doivent être vérifiés par un enseignant.", "Générer une illustration (coût supplémentaire possible)", "Impossible de générer le plan. Vérifiez la configuration et réessayez.", "Image indisponible. Le plan est conservé.", "Le plan et les PDF utilisent les données au moment de la génération. Régénérez après modification.", "Télécharger le plan JSON"),
+}
 
 def inject_css():
     st.markdown(
@@ -166,42 +124,6 @@ def get_theme_label(theme_key: str, language: str) -> str:
     return THEME_LABELS.get(language, THEME_LABELS["en"]).get(theme_key, theme_key.title())
 
 
-def split_plan_and_illustration(raw_text: str) -> tuple[str, str | None]:
-    markers = [
-        "PROMPT_ILUSTRACAO:",
-        "ILLUSTRATION_PROMPT:",
-        "PROMPT_ILUSTRACION:",
-        "PROMPT_ILLUSTRATION:",
-    ]
-
-    for marker in markers:
-        if marker in raw_text:
-            plan, prompt = raw_text.split(marker, 1)
-            return plan.strip(), prompt.strip()
-
-    return raw_text.strip(), None
-
-
-def extract_post_visit_section(plan_text: str, language: str) -> tuple[str, str | None]:
-    headings = {
-        "pt": "SUGESTÕES PÓS-VISITA / PÓS-ATIVIDADE",
-        "en": "POST-VISIT / POST-ACTIVITY SUGGESTIONS",
-        "es": "SUGERENCIAS POSTERIORES A LA VISITA / ACTIVIDAD",
-        "fr": "SUGGESTIONS APRÈS LA VISITE / ACTIVITÉ",
-    }
-
-    heading = headings.get(language, headings["en"])
-    pattern = rf"(?:^|\n)##\s*{re.escape(heading)}\s*\n(.+)$"
-
-    match = re.search(pattern, plan_text, flags=re.DOTALL)
-    if not match:
-        return plan_text, None
-
-    suggestions = match.group(1).strip()
-    cleaned = re.sub(pattern, "", plan_text, flags=re.DOTALL).strip()
-    return cleaned, suggestions
-
-
 def render_theme_selector(t: dict):
     st.subheader(t.get("theme", "Tema"))
 
@@ -244,7 +166,7 @@ def render_theme_selector(t: dict):
 def render_plan_block(plan_text: str, t: dict):
     st.subheader(t.get("generated_plan", "Plano gerado"))
     st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    st.markdown(plan_text.replace("\n", "  \n"))
+    st.markdown(plan_text)
     st.markdown("</div>", unsafe_allow_html=True)
 
 
@@ -264,10 +186,12 @@ t = get_text(st.session_state.language)
 
 banner_path = ASSETS_DIR / "banner.png"
 if banner_path.exists():
-    st.image(str(banner_path), width="stretch")
+    st.image(str(banner_path), use_container_width=True)
 
 st.title(t.get("app_title", "EduPlan AI"))
 st.caption(t.get("app_subtitle", "Planeador inteligente de atividades educativas"))
+notice = NOTICES[st.session_state.language]
+st.info(notice[0])
 
 render_theme_selector(t)
 
@@ -376,7 +300,7 @@ with cost_col2:
     )
 
 with cost_col3:
-    total_cost = round(student_count * price_per_student, 2)
+    total_cost = float(calculate_cost(student_count, price_per_student))
     st.metric(t.get("total_cost", "Custo total (€)"), f"{total_cost:.2f}")
 
 suggested_subjects = suggest_subjects(st.session_state.selected_theme, st.session_state.language)
@@ -384,158 +308,70 @@ if suggested_subjects:
     st.markdown(f"### {t.get('suggested_subjects', 'Disciplinas sugeridas')}")
     st.markdown(", ".join(suggested_subjects))
 
-if st.button(t.get("generate", "Gerar plano"), width="stretch"):
+include_image = st.checkbox(notice[1], value=False)
+if st.button(t.get("generate", "Gerar plano"), use_container_width=True):
+    st.session_state.result = None
     if not goal.strip():
-        st.error(t.get("error_missing_goal", "Erro"))
+        st.error(t["error_missing_goal"])
     elif not audience.strip():
-        st.error(t.get("error_missing_audience", "Erro"))
+        st.error(t["error_missing_audience"])
     else:
-        progress_bar = st.progress(0, text=t.get("progress_generating", "A gerar plano..."))
-        progress_bar.progress(20, text=t.get("progress_analysing", "A analisar contexto..."))
-        time.sleep(0.2)
-        progress_bar.progress(50, text=t.get("progress_structuring", "A estruturar pedido..."))
-        time.sleep(0.2)
-
-        try:
-            theme_label = get_theme_label(
-                st.session_state.selected_theme,
-                st.session_state.language,
-            )
-
-            raw_plan = generate_plan(
-                theme=theme_label,
-                goal=goal,
-                audience=audience,
-                duration=duration,
-                language=st.session_state.language,
-                school_name=school_name,
-                activity_type=activity_type,
-                subject_area=subject_area,
-                teacher_name=teacher_name,
-                emergency_contact=emergency_contact,
-                meeting_time=meeting_time,
-                materials_needed=materials_needed,
-                student_materials=student_materials,
-                price_per_student=price_per_student,
-                student_count=student_count,
-            )
-
-            plan_with_suggestions, illustration_prompt = split_plan_and_illustration(raw_plan)
-            clean_plan, post_visit_suggestions = extract_post_visit_section(
-                plan_with_suggestions,
-                st.session_state.language,
-            )
-
-            st.session_state.illustration_prompt = illustration_prompt
-            st.session_state.generated_plan = clean_plan
-            st.session_state.generated_post_visit = post_visit_suggestions
-
-            if illustration_prompt:
-                try:
-                    banner_output = generate_activity_image(
-                        illustration_prompt,
-                        Path("generated") / "activity_banner.png",
+        with st.spinner(t["progress_generating"]):
+            try:
+                lang = st.session_state.language
+                theme_label = get_theme_label(st.session_state.selected_theme, lang)
+                transport_description = public_transport_type or transport_mode
+                structured = generate_structured_plan(
+                    theme=theme_label, goal=goal, audience=audience, duration=duration,
+                    language=lang, activity_type=activity_type, subject_area=subject_area,
+                    materials_needed=materials_needed, student_materials=student_materials,
+                    student_count=student_count, transport_mode=transport_description,
+                )
+                plan_text = render_plan(structured, lang)
+                banner = None
+                if include_image:
+                    try:
+                        banner = generate_activity_image(theme_label)
+                    except Exception:
+                        st.warning(notice[3])
+                paa = generate_paa_pdf(
+                    school_name=school_name, activity_type=activity_type, theme=theme_label,
+                    subject_area=subject_area, audience=audience, duration=duration,
+                    plan_text=plan_text, total_cost=total_cost, banner_path=banner, language=lang,
+                )
+                is_classroom = activity_type == t["activity_type_classroom"]
+                if is_classroom:
+                    parents = generate_parents_materials_pdf(
+                        school_name=school_name, teacher_name=teacher_name, theme=theme_label,
+                        audience=audience, student_materials=student_materials, meeting_time=meeting_time,
+                        emergency_contact=emergency_contact, banner_path=banner, language=lang,
                     )
-                    st.session_state.generated_banner = banner_output
-                except Exception:
-                    st.session_state.generated_banner = None
+                else:
+                    parents = generate_parents_authorization_pdf(
+                        school_name=school_name, theme=theme_label, audience=audience, meeting_time=meeting_time,
+                        transport_mode=transport_description, departure_time=departure_time,
+                        return_time=return_time, price_per_student=price_per_student,
+                        emergency_contact=emergency_contact, banner_path=banner, language=lang,
+                    )
+                st.session_state.result = {
+                    "language": lang, "plan": plan_text, "structured": structured,
+                    "banner": banner, "paa": paa, "parents": parents, "is_classroom": is_classroom,
+                }
+            except Exception:
+                st.error(notice[2])
 
-            progress_bar.progress(100, text=t.get("progress_done", "Concluído."))
-            time.sleep(0.2)
-            progress_bar.empty()
-
-        except Exception as e:
-            progress_bar.empty()
-            st.error(f"{t.get('error_generate_plan', 'Erro ao gerar plano')}: {e}")
-
-if st.session_state.generated_plan:
-    if st.session_state.generated_banner:
-        banner_col1, banner_col2, banner_col3 = st.columns([1.2, 2.6, 1.2])
-        with banner_col2:
-            st.image(st.session_state.generated_banner, width=560)
-
-    render_plan_block(st.session_state.generated_plan, t)
-
-    if st.session_state.get("generated_post_visit"):
-        st.subheader(t.get("post_visit_suggestions", "Sugestões pós-visita / pós-atividade"))
-        st.markdown('<div class="section-card">', unsafe_allow_html=True)
-        st.markdown(st.session_state.generated_post_visit.replace("\n", "  \n"))
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    st.markdown(f"### {t.get('pdf_section', 'PDFs')}")
-
-    theme_label = get_theme_label(
-        st.session_state.selected_theme,
-        st.session_state.language,
-    )
-
-    paa_pdf = generate_paa_pdf(
-        school_name=school_name,
-        activity_type=activity_type,
-        theme=theme_label,
-        subject_area=subject_area,
-        audience=audience,
-        duration=duration,
-        plan_text=st.session_state.generated_plan,
-        total_cost=total_cost,
-        banner_path=st.session_state.generated_banner,
-        language=st.session_state.language,
-    )
-
+result = st.session_state.result
+if result:
+    rt = get_text(result["language"])
+    st.caption(notice[4])
+    if result["banner"]:
+        st.image(result["banner"], width=560)
+    render_plan_block(result["plan"], rt)
     pdf_col1, pdf_col2 = st.columns(2)
-
     with pdf_col1:
-        st.download_button(
-            t.get("download_paa_pdf", "Descarregar PDF PAA"),
-            data=paa_pdf,
-            file_name=t.get("paa_file", "documento_paa.pdf"),
-            mime="application/pdf",
-            width="stretch",
-        )
-
+        st.download_button(rt["download_paa_pdf"], result["paa"], rt["paa_file"], "application/pdf", use_container_width=True)
     with pdf_col2:
-        if activity_type == t.get("activity_type_classroom", "Atividade em sala de aula"):
-            parents_pdf = generate_parents_materials_pdf(
-                school_name=school_name,
-                teacher_name=teacher_name,
-                theme=theme_label,
-                audience=audience,
-                student_materials=student_materials,
-                meeting_time=meeting_time,
-                emergency_contact=emergency_contact,
-                banner_path=st.session_state.generated_banner,
-                language=st.session_state.language,
-            )
-
-            st.download_button(
-                t.get("download_parents_materials_pdf", "Lista de materiais para pais"),
-                data=parents_pdf,
-                file_name=t.get("parents_materials_file", "materiais_para_pais.pdf"),
-                mime="application/pdf",
-                width="stretch",
-            )
-
-        else:
-            transport_description = public_transport_type if public_transport_type else transport_mode
-
-            parents_pdf = generate_parents_authorization_pdf(
-                school_name=school_name,
-                theme=theme_label,
-                audience=audience,
-                meeting_time=meeting_time,
-                transport_mode=transport_description,
-                departure_time=departure_time,
-                return_time=return_time,
-                price_per_student=price_per_student,
-                emergency_contact=emergency_contact,
-                banner_path=st.session_state.generated_banner,
-                language=st.session_state.language,
-            )
-
-            st.download_button(
-                t.get("download_parents_authorization_pdf", "Autorização para pais"),
-                data=parents_pdf,
-                file_name=t.get("parents_authorization_file", "autorizacao_pais.pdf"),
-                mime="application/pdf",
-                width="stretch",
-            )
+        label = "download_parents_materials_pdf" if result["is_classroom"] else "download_parents_authorization_pdf"
+        filename = "parents_materials_file" if result["is_classroom"] else "parents_authorization_file"
+        st.download_button(rt[label], result["parents"], rt[filename], "application/pdf", use_container_width=True)
+    st.download_button(notice[5], json.dumps(result["structured"], ensure_ascii=False, indent=2), "educational_plan.json", "application/json")

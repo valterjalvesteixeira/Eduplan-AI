@@ -1,5 +1,6 @@
 from io import BytesIO
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -223,7 +224,7 @@ def _pdf_texts(language: str) -> dict:
     return PDF_TEXTS.get(language, PDF_TEXTS["en"])
 
 
-def _build_pdf(title: str, sections: list[tuple[str, str]], banner_path: str | None = None) -> bytes:
+def _build_pdf(title: str, sections: list[tuple[str, str]], banner_path: str | bytes | None = None) -> bytes:
     buffer = BytesIO()
 
     doc = SimpleDocTemplate(
@@ -249,18 +250,18 @@ def _build_pdf(title: str, sections: list[tuple[str, str]], banner_path: str | N
 
     story = []
 
-    if banner_path and Path(banner_path).exists():
-        img = Image(banner_path, width=16 * cm, height=3.8 * cm)
+    if isinstance(banner_path, bytes) or (banner_path and Path(banner_path).exists()):
+        img = Image(BytesIO(banner_path) if isinstance(banner_path, bytes) else banner_path, width=16 * cm, height=3.8 * cm)
         story.append(img)
         story.append(Spacer(1, 0.25 * cm))
 
-    story.append(Paragraph(title, title_style))
+    story.append(Paragraph(escape(title), title_style))
     story.append(Spacer(1, 0.35 * cm))
 
     for heading, content in sections:
-        story.append(Paragraph(heading, heading_style))
+        story.append(Paragraph(escape(heading), heading_style))
         story.append(Spacer(1, 0.12 * cm))
-        safe_content = (content or "").replace("\n", "<br/>")
+        safe_content = escape(content or "").replace("\n", "<br/>")
         story.append(Paragraph(safe_content, body_style))
         story.append(Spacer(1, 0.25 * cm))
 
@@ -279,7 +280,7 @@ def generate_paa_pdf(
     duration: int,
     plan_text: str,
     total_cost: float,
-    banner_path: str | None = None,
+    banner_path: str | bytes | None = None,
     language: str = "pt",
 ) -> bytes:
     tx = _pdf_texts(language)
@@ -315,7 +316,7 @@ def generate_parents_materials_pdf(
     student_materials: str,
     meeting_time: str,
     emergency_contact: str,
-    banner_path: str | None = None,
+    banner_path: str | bytes | None = None,
     language: str = "pt",
 ) -> bytes:
     tx = _pdf_texts(language)
@@ -350,7 +351,7 @@ def generate_parents_authorization_pdf(
     return_time: str,
     price_per_student: float,
     emergency_contact: str,
-    banner_path: str | None = None,
+    banner_path: str | bytes | None = None,
     language: str = "pt",
 ) -> bytes:
     tx = _pdf_texts(language)

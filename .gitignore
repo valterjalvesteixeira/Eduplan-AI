@@ -5,3 +5,8 @@ __pycache__/
 *.pyo
 *.pyd
 .idea/
+.env.*
+!.env.example
+generated/
+runs/
+.pytest_cache/

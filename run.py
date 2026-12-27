@@ -1,37 +1,18 @@
+"""Command-line entry point using the same planning engine as the web interface."""
 import argparse
-from datetime import datetime
-from pathlib import Path
+import json
+from src.planner import generate_structured_plan
 
-from src.agent import EduPlanAgent
-from src.logger import JSONLLogger
-
-
-def create_run_dir(base_dir: Path) -> Path:
-    """
-    Create a unique run folder under /runs using a timestamp.
-    Example: runs/2026-03-04_121530
-    """
-    ts = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    run_dir = base_dir / ts
-    run_dir.mkdir(parents=True, exist_ok=True)
-    return run_dir
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description="EduPlan AI — Structured Educational Planning Agent")
-    parser.add_argument("--goal", required=True, help="Theme / goal of the educational plan")
-    parser.add_argument("--audience", required=True, help="Target audience (e.g. 10-12 years old)")
-    parser.add_argument("--duration", type=int, default=60, help="Total duration in minutes")
+def main():
+    parser = argparse.ArgumentParser(description="EduPlan AI")
+    parser.add_argument("--goal", required=True)
+    parser.add_argument("--audience", required=True)
+    parser.add_argument("--theme", default="Education")
+    parser.add_argument("--duration", type=int, default=60)
+    parser.add_argument("--language", choices=["pt", "en", "es", "fr"], default="pt")
     args = parser.parse_args()
-
-    run_dir = create_run_dir(Path("runs"))
-    logger = JSONLLogger(run_dir / "run_log.jsonl")
-
-    agent = EduPlanAgent(run_dir=run_dir, logger=logger)
-    agent.run(goal=args.goal, target_audience=args.audience, duration_minutes=args.duration)
-
-    print(f"Done. Outputs saved in: {run_dir}")
-
+    plan = generate_structured_plan(**vars(args))
+    print(json.dumps(plan, ensure_ascii=False, indent=2))
 
 if __name__ == "__main__":
     main()

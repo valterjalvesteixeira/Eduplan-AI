@@ -121,6 +121,8 @@ def validate_project(plan, context):
     return plan
 
 def generate_project(*, client=None, review_client=None, **fields):
+    if os.getenv("EDUPLAN_OFFLINE_ONLY") == "1":
+        raise ValueError("Offline-only mode: live AI generation is disabled")
     context = build_project_context(**fields)
     if client is None:
         from openai import OpenAI

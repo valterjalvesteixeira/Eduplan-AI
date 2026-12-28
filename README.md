@@ -284,3 +284,18 @@ Malformed generator JSON and altered review receipts block output. The live
 benchmark is **not** executed by CI and requires explicit `--live --max-calls`
 and a configured API key. Model semantic judgement, live end-to-end testing and
 educator sign-off remain outstanding.
+
+### Zero-budget offline demonstration (v2, phase 8)
+
+Launch `EDUPLAN_OFFLINE_ONLY=1 python -m streamlit run app.py` to make only the
+offline demo and reports available. The activity and project generation entry
+points reject live requests in this mode even if an API key is configured.
+Two fixed scenarios (London woodland biodiversity and a fictional inclusive
+city) demonstrate scheduling, group allocation, research sheets, references,
+rubric examples, PDF rendering and simulated delivery metrics. Portuguese and
+English are available; Spanish/French use an explicitly labelled English sample.
+No model or reviewer is called; demos never receive a review receipt, are not
+counted as released plans, and the downloadable sample PDF is marked as a demo
+on every page. These samples are for UI/workflow testing only, not classroom
+release. Actual AI generation and safety evaluation still require an authorised
+live API budget. Normal mode retains the offline-demo option.

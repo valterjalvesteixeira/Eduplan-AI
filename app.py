@@ -1,4 +1,5 @@
 import json
+import os
 from time import perf_counter
 import streamlit as st
 from pathlib import Path
@@ -6,6 +7,8 @@ from pathlib import Path
 from src.i18n import get_text
 from src.local_i18n import LOCAL
 from src.project_ui import UI as PROJECT_UI, render_project_ui
+from src.offline_demo import MODE_LABELS
+from src.offline_demo_ui import show_offline_demo
 from src.reporting_ui import UI as REPORT_UI, record_ui_attempt, show_operations, show_educational_report
 from src.venue_catalog import places_for, CHECKED_ON
 from src.planner import calculate_cost, generate_reviewed_activity, render_reviewed_activity
@@ -217,7 +220,12 @@ activity_type = st.radio(loc["setting"], options=[t["activity_type_classroom"], 
 is_visit = activity_type == t["activity_type_visit"]
 
 project_labels = PROJECT_UI[language]
-planning_mode = st.radio(project_labels[0], ["single", "project", "reports"], format_func=lambda v: REPORT_UI[language][0] if v=="reports" else project_labels[1 if v == "single" else 2], horizontal=True, key="planning_mode")
+offline_only = os.getenv("EDUPLAN_OFFLINE_ONLY") == "1"
+modes = ["demo", "reports"] if offline_only else ["single", "project", "reports", "demo"]
+planning_mode = st.radio(project_labels[0], modes, format_func=lambda v: MODE_LABELS[language] if v=="demo" else REPORT_UI[language][0] if v=="reports" else project_labels[1 if v == "single" else 2], horizontal=True, key="planning_mode")
+if planning_mode == "demo":
+    show_offline_demo(language)
+    st.stop()
 if planning_mode == "reports":
     show_operations(language)
     if st.session_state.get("result"):

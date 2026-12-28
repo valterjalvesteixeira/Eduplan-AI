@@ -46,5 +46,15 @@ class UIFlowTests(unittest.TestCase):
         self.assertTrue(any(x.value == "Operational analytics — this browser session" for x in app.subheader))
         self.assertEqual(len([x for x in app.metric if x.label == "Attempts"]),2)
 
+    def test_offline_only_launch(self):
+        from streamlit.testing.v1 import AppTest
+        app_path = str(Path(__file__).resolve().parents[1] / "app.py")
+        with patch.dict("os.environ",{"EDUPLAN_OFFLINE_ONLY":"1"}):
+            app = AppTest.from_file(app_path).run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any("DEMONSTRATION ONLY" in x.value for x in app.warning))
+            self.assertTrue(any(x.value=="Offline demo (no API)" for x in app.subheader))
+            self.assertEqual(len(app.radio(key="planning_mode").options),2)
+
 if __name__ == "__main__":
     unittest.main()

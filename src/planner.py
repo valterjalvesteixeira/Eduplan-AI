@@ -112,6 +112,8 @@ def render_plan(plan: dict, language: str, evidence=()) -> str:
     return "\n\n".join(sections)
 
 def generate_reviewed_activity(*, client=None, review_client=None, **context_fields) -> dict:
+    if os.getenv("EDUPLAN_OFFLINE_ONLY") == "1":
+        raise ValueError("Offline-only mode: live AI generation is disabled")
     context = build_context(**context_fields)
     if client is None:
         from openai import OpenAI

@@ -224,7 +224,7 @@ def _pdf_texts(language: str) -> dict:
     return PDF_TEXTS.get(language, PDF_TEXTS["en"])
 
 
-def _build_pdf(title: str, sections: list[tuple[str, str]], banner_path: str | bytes | None = None) -> bytes:
+def _build_pdf(title: str, sections: list[tuple[str, str]], banner_path: str | bytes | None = None, *, watermark: str | None = None) -> bytes:
     buffer = BytesIO()
 
     doc = SimpleDocTemplate(
@@ -265,7 +265,16 @@ def _build_pdf(title: str, sections: list[tuple[str, str]], banner_path: str | b
         story.append(Paragraph(safe_content, body_style))
         story.append(Spacer(1, 0.25 * cm))
 
-    doc.build(story)
+    if watermark:
+        def mark_page(canvas, document):
+            canvas.saveState()
+            canvas.setFont("Helvetica-Bold", 9)
+            canvas.setFillColorRGB(0.65, 0.1, 0.1)
+            canvas.drawCentredString(A4[0]/2, 1.15*cm, watermark)
+            canvas.restoreState()
+        doc.build(story, onFirstPage=mark_page, onLaterPages=mark_page)
+    else:
+        doc.build(story)
     pdf = buffer.getvalue()
     buffer.close()
     return pdf
